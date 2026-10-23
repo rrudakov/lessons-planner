@@ -10,10 +10,14 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/rrudakov/lessons-planner/internal/config"
 )
 
+const serverShutdownTimeout = 5 * time.Second
+
 func shutdownServer(server *http.Server, serverErrCh <-chan error) error {
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), serverShutdownTimeout)
 	defer cancel()
 
 	shutdownErr := server.Shutdown(shutdownCtx)
@@ -29,16 +33,16 @@ func shutdownServer(server *http.Server, serverErrCh <-chan error) error {
 	return nil
 }
 
-func run(ctx context.Context) error {
+func run(ctx context.Context, conf config.Config) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	serverErrCh := make(chan error)
 
 	mux := http.NewServeMux()
 	server := &http.Server{
-		Addr:              ":3005",
+		Addr:              fmt.Sprintf(":%d", conf.Port),
 		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
+		ReadHeaderTimeout: conf.ReadHeaderTimeout,
 	}
 
 	go func() {
@@ -57,8 +61,12 @@ func run(ctx context.Context) error {
 
 func main() {
 	ctx := context.Background()
+	conf, err := config.Load(os.LookupEnv)
+	if err != nil {
+		log.Fatalf("load config: %v", err)
+	}
 
-	if err := run(ctx); err != nil {
+	if err := run(ctx, conf); err != nil {
 		log.Fatal(err)
 	}
 
