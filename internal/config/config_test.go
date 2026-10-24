@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -43,6 +44,8 @@ func TestLoad(t *testing.T) {
 				DatabaseURL:       "some-fake-url",
 				Port:              3005,
 				ReadHeaderTimeout: 5 * time.Second,
+				LogLevel:          slog.LevelInfo,
+				LogFormat:         config.LogFormatJSON,
 			},
 		},
 		{
@@ -74,6 +77,32 @@ func TestLoad(t *testing.T) {
 				DatabaseURL:       "some-fake-url",
 				Port:              3005,
 				ReadHeaderTimeout: 5 * time.Second,
+			},
+		},
+		{
+			name: "empty log level",
+			env: map[string]string{
+				"DATABASE_URL": "some-fake-url",
+				"LOG_LEVEL":    "",
+			},
+			want: config.Config{
+				DatabaseURL:       "some-fake-url",
+				Port:              3005,
+				ReadHeaderTimeout: 5 * time.Second,
+				LogLevel:          slog.LevelInfo,
+			},
+		},
+		{
+			name: "empty log format",
+			env: map[string]string{
+				"DATABASE_URL": "some-fake-url",
+				"LOG_FORMAT":   "",
+			},
+			want: config.Config{
+				DatabaseURL:       "some-fake-url",
+				Port:              3005,
+				ReadHeaderTimeout: 5 * time.Second,
+				LogFormat:         config.LogFormatJSON,
 			},
 		},
 		{
@@ -129,16 +158,36 @@ func TestLoad(t *testing.T) {
 			errKeys: []string{"READ_HEADER_TIMEOUT"},
 		},
 		{
+			name: "unparsable log level",
+			env: map[string]string{
+				"DATABASE_URL": "some-fake-url",
+				"LOG_LEVEL":    "CRITICAL",
+			},
+			errKeys: []string{"LOG_LEVEL"},
+		},
+		{
+			name: "unparsable log format",
+			env: map[string]string{
+				"DATABASE_URL": "some-fake-url",
+				"LOG_FORMAT":   "YAML",
+			},
+			errKeys: []string{"LOG_FORMAT"},
+		},
+		{
 			name: "non-default values",
 			env: map[string]string{
 				"DATABASE_URL":        "some-fake-url",
 				"PORT":                "80",
 				"READ_HEADER_TIMEOUT": "10s",
+				"LOG_LEVEL":           "debug",
+				"LOG_FORMAT":          "text",
 			},
 			want: config.Config{
 				DatabaseURL:       "some-fake-url",
 				Port:              80,
 				ReadHeaderTimeout: 10 * time.Second,
+				LogLevel:          slog.LevelDebug,
+				LogFormat:         config.LogFormatText,
 			},
 		},
 		{

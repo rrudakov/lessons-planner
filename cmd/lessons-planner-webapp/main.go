@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -16,7 +18,7 @@ import (
 
 const serverShutdownTimeout = 5 * time.Second
 
-func shutdownServer(server *http.Server, serverErrCh <-chan error) error {
+func shutdownServer(server *http.Server, serverErrCh <-chan error, logger *slog.Logger) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), serverShutdownTimeout)
 	defer cancel()
 
@@ -30,12 +32,39 @@ func shutdownServer(server *http.Server, serverErrCh <-chan error) error {
 		return fmt.Errorf("shutdown: %w", joinedErr)
 	}
 
+	logger.Info("Server shutdown gracefully")
 	return nil
 }
 
-func run(ctx context.Context, conf config.Config) error {
+func newLogger(conf config.Config, w io.Writer) (*slog.Logger, error) {
+	opts := &slog.HandlerOptions{
+		Level: conf.LogLevel,
+	}
+
+	var logHandler slog.Handler
+	switch conf.LogFormat {
+	case config.LogFormatJSON:
+		logHandler = slog.NewJSONHandler(w, opts)
+	case config.LogFormatText:
+		logHandler = slog.NewTextHandler(w, opts)
+	default:
+		return nil, fmt.Errorf("unknown log format %v", conf.LogFormat)
+	}
+
+	return slog.New(logHandler), nil
+}
+
+func run(ctx context.Context, conf config.Config, w io.Writer) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	logger, err := newLogger(conf, w)
+	if err != nil {
+		return fmt.Errorf("create logger: %w", err)
+	}
+
+	slog.SetDefault(logger)
+
 	serverErrCh := make(chan error)
 
 	mux := http.NewServeMux()
@@ -49,13 +78,18 @@ func run(ctx context.Context, conf config.Config) error {
 		serverErrCh <- server.ListenAndServe()
 	}()
 
-	log.Println("Server is started")
+	logger.Info(
+		"Server is started",
+		"listenAddress", server.Addr,
+		"logLevel", conf.LogLevel,
+		"logFormat", conf.LogFormat,
+	)
 	select {
 	case err := <-serverErrCh:
 		return fmt.Errorf("listen: %w", err)
 	case <-ctx.Done():
 		stop()
-		return shutdownServer(server, serverErrCh)
+		return shutdownServer(server, serverErrCh, logger)
 	}
 }
 
@@ -66,9 +100,7 @@ func main() {
 		log.Fatalf("load config: %v", err)
 	}
 
-	if err := run(ctx, conf); err != nil {
+	if err := run(ctx, conf, os.Stdout); err != nil {
 		log.Fatal(err)
 	}
-
-	log.Println("Server shutdown gracefully")
 }
