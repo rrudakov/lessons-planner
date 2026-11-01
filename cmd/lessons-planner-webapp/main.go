@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/rrudakov/lessons-planner/internal/config"
+	"github.com/rrudakov/lessons-planner/internal/web"
 )
 
 const serverShutdownTimeout = 5 * time.Second
@@ -67,11 +68,14 @@ func run(ctx context.Context, conf config.Config, w io.Writer) error {
 
 	serverErrCh := make(chan error)
 
-	mux := http.NewServeMux()
+	handler := web.NewHandler(logger)
 	server := &http.Server{
 		Addr:              fmt.Sprintf(":%d", conf.Port),
-		Handler:           mux,
+		Handler:           handler,
 		ReadHeaderTimeout: conf.ReadHeaderTimeout,
+		ReadTimeout:       conf.ReadTimeout,
+		WriteTimeout:      conf.WriteTimeout,
+		IdleTimeout:       conf.IdleTimeout,
 	}
 
 	go func() {

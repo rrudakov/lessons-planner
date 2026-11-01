@@ -590,7 +590,7 @@ separate space for every new registered teacher.
 
 ### Roadmap
 
-- [ ] Finish health check API.
+- [x] Finish health check API.
 - [ ] Middleware: request logging, panic recovery, request IDs.
 - [ ] First slice, add a student + list of students.  This includes
       migrations + seed data, also the "current space" middleware that
