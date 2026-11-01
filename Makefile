@@ -18,3 +18,7 @@ build:
 run-webapp: build
 	./bin/lessons-planner-webapp
 .PHONY: run-webapp
+
+lint:
+	golangci-lint run
+.PHONY: lint

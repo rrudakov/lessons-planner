@@ -1,3 +1,4 @@
+// Package config contains functions to load the app configuration.
 package config
 
 import (
@@ -9,13 +10,20 @@ import (
 	"time"
 )
 
+// LogFormat is an enum that holds all possible log formatting
+// options.
 type LogFormat int
 
 const (
+	// LogFormatJSON is a log formatting option that sets structured
+	// logging to JSON output.
 	LogFormatJSON LogFormat = iota
+	// LogFormatText is a log formatting option that sets structured
+	// logging to plain text output.  Useful for local development.
 	LogFormatText
 )
 
+// String produces a string instance from LogFormat enum.
 func (f LogFormat) String() string {
 	switch f {
 	case LogFormatJSON:

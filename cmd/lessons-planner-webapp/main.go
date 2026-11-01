@@ -1,3 +1,4 @@
+// Packange main has the main entry point for the web application.
 package main
 
 import (

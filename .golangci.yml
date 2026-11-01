@@ -1,0 +1,11 @@
+version: "2"
+linters:
+  default: standard
+  enable:
+    - revive
+    - usestdlibvars
+    - bodyclose
+    - sloglint
+formatters:
+  enable:
+    - goimports
