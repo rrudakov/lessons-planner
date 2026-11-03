@@ -2,10 +2,12 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -118,5 +120,113 @@ func TestRecoverPanicAbortHandler(t *testing.T) {
 	logMsg := buf.String()
 	if logMsg != "" {
 		t.Errorf("got log %s, want none", logMsg)
+	}
+}
+
+var generatedRequestIDPattern = regexp.MustCompile(`^[A-Z2-7]{26}$`)
+
+func TestWithRequestID(t *testing.T) {
+	testCases := []struct {
+		name            string
+		requestIDHeader string
+		wantGenerated   bool
+	}{
+		{
+			name:            "valid is kept",
+			requestIDHeader: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz1234567890-_",
+			wantGenerated:   false,
+		},
+		{
+			name:            "with spaces is replaced",
+			requestIDHeader: "this has spaces",
+			wantGenerated:   true,
+		},
+		{
+			name:            "with newline is replaced",
+			requestIDHeader: "has\nnewline",
+			wantGenerated:   true,
+		},
+		{
+			name:            "longer than 128 bytes is replaced",
+			requestIDHeader: strings.Repeat("a", xRequestIDLengthCap+1),
+			wantGenerated:   true,
+		},
+		{
+			name:            "128 bytes is kept",
+			requestIDHeader: strings.Repeat("a", xRequestIDLengthCap),
+			wantGenerated:   false,
+		},
+		{
+			name:            "missing is generated",
+			requestIDHeader: "",
+			wantGenerated:   true,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			var requestIDInternal string
+			var requestIDInternalOk bool
+
+			handler := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				requestIDInternal, requestIDInternalOk = requestIDFromContext(r.Context())
+			})
+			req := httptest.NewRequest(http.MethodGet, requestPath, nil)
+			if tc.requestIDHeader != "" {
+				req.Header.Set("X-Request-ID", tc.requestIDHeader)
+			}
+
+			w := httptest.NewRecorder()
+			wrapped := withRequestID(handler)
+			wrapped.ServeHTTP(w, req)
+			gotRequestID := w.Header().Get("X-Request-ID")
+
+			if gotRequestID != requestIDInternal {
+				t.Fatalf("got header %q and internal %q, want them to be the same",
+					gotRequestID,
+					requestIDInternal,
+				)
+			}
+
+			if !requestIDInternalOk {
+				t.Errorf("got requestID internal ok %t, want true", requestIDInternalOk)
+			}
+
+			if tc.wantGenerated {
+				if gotRequestID == tc.requestIDHeader {
+					t.Errorf("got response header %q, want replaced", gotRequestID)
+				}
+				if requestIDInternal == tc.requestIDHeader {
+					t.Errorf("got internal %q, want replaced", requestIDInternal)
+				}
+				if !generatedRequestIDPattern.MatchString(gotRequestID) {
+					t.Errorf("got requestID %q, want 26 characters of uppercase base32", gotRequestID)
+				}
+				if !isValidXRequestID(gotRequestID) {
+					t.Errorf("got requestID %q, want it to pass internal validation", gotRequestID)
+				}
+			} else {
+				if gotRequestID != tc.requestIDHeader {
+					t.Errorf("got response header %q, want %q", gotRequestID, tc.requestIDHeader)
+				}
+				if requestIDInternal != tc.requestIDHeader {
+					t.Errorf("got internal %q, want %q", requestIDInternal, tc.requestIDHeader)
+				}
+			}
+		})
+	}
+}
+
+func TestRequestIDFromPlainContext(t *testing.T) {
+	ctx := context.Background()
+
+	requestID, ok := requestIDFromContext(ctx)
+
+	if requestID != "" {
+		t.Errorf("got requestID %q, want a zero value", requestID)
+	}
+
+	if ok {
+		t.Errorf("got ok %t, want false", ok)
 	}
 }

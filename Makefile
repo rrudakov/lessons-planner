@@ -1,9 +1,9 @@
 test:
-	go test ./... -v
+	go test ./...
 .PHONY: test
 
 cover:
-	go test ./... -v -coverprofile=c.out
+	go test ./... -coverprofile=c.out
 .PHONY: cover
 
 cover-html: cover
