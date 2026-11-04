@@ -1,4 +1,4 @@
-// Packange main has the main entry point for the web application.
+// Package main has the main entry point for the web application.
 package main
 
 import (
@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/rrudakov/lessons-planner/internal/config"
+	"github.com/rrudakov/lessons-planner/internal/requestid"
 	"github.com/rrudakov/lessons-planner/internal/web"
 )
 
@@ -34,7 +35,7 @@ func shutdownServer(server *http.Server, serverErrCh <-chan error, logger *slog.
 		return fmt.Errorf("shutdown: %w", joinedErr)
 	}
 
-	logger.Info("Server shutdown gracefully")
+	logger.InfoContext(shutdownCtx, "Server shutdown gracefully")
 	return nil
 }
 
@@ -53,7 +54,9 @@ func newLogger(conf config.Config, w io.Writer) (*slog.Logger, error) {
 		return nil, fmt.Errorf("unknown log format %v", conf.LogFormat)
 	}
 
-	return slog.New(logHandler), nil
+	wrappedHandler := requestid.NewLogHandler(logHandler)
+
+	return slog.New(wrappedHandler), nil
 }
 
 func run(ctx context.Context, conf config.Config, w io.Writer) error {
@@ -83,7 +86,8 @@ func run(ctx context.Context, conf config.Config, w io.Writer) error {
 		serverErrCh <- server.ListenAndServe()
 	}()
 
-	logger.Info(
+	logger.InfoContext(
+		ctx,
 		"Server is started",
 		"listenAddress", server.Addr,
 		"logLevel", conf.LogLevel,

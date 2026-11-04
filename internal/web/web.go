@@ -21,5 +21,5 @@ func NewHandler(logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", e.getHealth)
 
-	return withRequestID(e.recoverPanic(mux))
+	return withRequestID(e.withLogging(e.recoverPanic(mux)))
 }

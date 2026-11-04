@@ -6,6 +6,10 @@ linters:
     - usestdlibvars
     - bodyclose
     - sloglint
+  settings:
+    sloglint:
+      context: "all"
 formatters:
   enable:
     - goimports
+    - gofumpt

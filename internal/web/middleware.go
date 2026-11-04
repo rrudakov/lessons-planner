@@ -1,11 +1,14 @@
 package web
 
 import (
-	"context"
 	"crypto/rand"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"runtime/debug"
+	"time"
+
+	"github.com/rrudakov/lessons-planner/internal/requestid"
 )
 
 func (e *env) recoverPanic(h http.Handler) http.Handler {
@@ -15,7 +18,9 @@ func (e *env) recoverPanic(h http.Handler) http.Handler {
 				if v == http.ErrAbortHandler {
 					panic(v)
 				}
-				e.logger.Error("Server panic",
+				e.logger.ErrorContext(
+					r.Context(),
+					"Server panic",
 					"panic", v,
 					"requestMethod", r.Method,
 					"requestPath", r.URL.Path,
@@ -28,8 +33,6 @@ func (e *env) recoverPanic(h http.Handler) http.Handler {
 		h.ServeHTTP(w, r)
 	})
 }
-
-type requestIDKey struct{}
 
 const (
 	xRequestIDHeader    = "X-Request-ID"
@@ -54,13 +57,77 @@ func withRequestID(h http.Handler) http.Handler {
 			requestID = rand.Text()
 		}
 
-		newCtx := context.WithValue(r.Context(), requestIDKey{}, requestID)
+		newCtx := requestid.NewContext(r.Context(), requestID)
 		w.Header().Set(xRequestIDHeader, requestID)
 		h.ServeHTTP(w, r.WithContext(newCtx))
 	})
 }
 
-func requestIDFromContext(ctx context.Context) (string, bool) {
-	requestID, ok := ctx.Value(requestIDKey{}).(string)
-	return requestID, ok
+type responseRecorder struct {
+	http.ResponseWriter
+	storedStatus   int
+	wroteHeader    bool
+	storedBodySize int
+}
+
+func (rr *responseRecorder) WriteHeader(statusCode int) {
+	if !rr.wroteHeader {
+		rr.storedStatus = statusCode
+		rr.wroteHeader = true
+	}
+	rr.ResponseWriter.WriteHeader(statusCode)
+}
+
+func (rr *responseRecorder) Write(p []byte) (int, error) {
+	size, err := rr.ResponseWriter.Write(p)
+	rr.storedBodySize += size
+	// A Write before WriteHeader sends an implicit 200; later
+	// WriteHeader calls are ignored.
+	if !rr.wroteHeader {
+		rr.storedStatus = http.StatusOK
+		rr.wroteHeader = true
+	}
+	return size, err
+}
+
+// Unwrap returns the original [http.ResponseWriter] so
+// [http.ResponseController] can use it.
+func (rr *responseRecorder) Unwrap() http.ResponseWriter {
+	return rr.ResponseWriter
+}
+
+func newResponseRecorder(w http.ResponseWriter) *responseRecorder {
+	return &responseRecorder{
+		ResponseWriter: w,
+		storedStatus:   http.StatusOK,
+	}
+}
+
+func (e *env) withLogging(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rr := newResponseRecorder(w)
+		before := time.Now()
+		h.ServeHTTP(rr, r)
+		elapsed := time.Since(before)
+
+		var logLevel slog.Level
+		if rr.storedStatus < http.StatusInternalServerError {
+			logLevel = slog.LevelInfo
+		} else {
+			logLevel = slog.LevelError
+		}
+
+		e.logger.LogAttrs(
+			r.Context(),
+			logLevel,
+			"HTTP request",
+			slog.String("requestPattern", r.Pattern),
+			slog.String("requestPath", r.URL.Path),
+			slog.String("requestMethod", r.Method),
+			slog.Int("statusCode", rr.storedStatus),
+			slog.Int64("requestBodySize", r.ContentLength),
+			slog.Int("responseBodySize", rr.storedBodySize),
+			slog.Duration("responseDuration", elapsed),
+		)
+	})
 }
