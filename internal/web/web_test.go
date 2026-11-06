@@ -29,7 +29,7 @@ func TestHealth(t *testing.T) {
 			wantStatus: http.StatusOK,
 		},
 	}
-	handler := web.NewHandler(slog.New(slog.DiscardHandler))
+	handler := web.NewHandler(slog.New(slog.DiscardHandler), nil)
 	for _, tc := range testCases {
 		t.Run(tc.method, func(t *testing.T) {
 			req := httptest.NewRequest(tc.method, "/health", nil)

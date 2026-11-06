@@ -94,7 +94,7 @@ func run(ctx context.Context, conf config.Config, w io.Writer) error {
 
 	serverErrCh := make(chan error)
 
-	handler := web.NewHandler(logger)
+	handler := web.NewHandler(logger, dbPool)
 	server := &http.Server{
 		Addr:              fmt.Sprintf(":%d", conf.Port),
 		Handler:           handler,
