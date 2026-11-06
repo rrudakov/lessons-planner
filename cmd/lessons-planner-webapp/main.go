@@ -14,12 +14,16 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rrudakov/lessons-planner/internal/config"
 	"github.com/rrudakov/lessons-planner/internal/requestid"
 	"github.com/rrudakov/lessons-planner/internal/web"
 )
 
-const serverShutdownTimeout = 5 * time.Second
+const (
+	serverShutdownTimeout = 5 * time.Second
+	dbPingTimeout         = 5 * time.Second
+)
 
 func shutdownServer(server *http.Server, serverErrCh <-chan error, logger *slog.Logger) error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), serverShutdownTimeout)
@@ -59,6 +63,12 @@ func newLogger(conf config.Config, w io.Writer) (*slog.Logger, error) {
 	return slog.New(wrappedHandler), nil
 }
 
+func pingPool(ctx context.Context, pool *pgxpool.Pool) error {
+	ctx, cancel := context.WithTimeout(ctx, dbPingTimeout)
+	defer cancel()
+	return pool.Ping(ctx)
+}
+
 func run(ctx context.Context, conf config.Config, w io.Writer) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -69,6 +79,18 @@ func run(ctx context.Context, conf config.Config, w io.Writer) error {
 	}
 
 	slog.SetDefault(logger)
+
+	dbPool, err := pgxpool.New(ctx, conf.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("create db pool: %w", err)
+	}
+	defer dbPool.Close()
+
+	if err := pingPool(ctx, dbPool); err != nil {
+		return fmt.Errorf("ping database: %w", err)
+	}
+
+	logger.InfoContext(ctx, "Database connection pool is initialized")
 
 	serverErrCh := make(chan error)
 
