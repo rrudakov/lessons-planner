@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -13,6 +14,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/rrudakov/lessons-planner/internal/currentspace"
+	"github.com/rrudakov/lessons-planner/internal/db"
 	"github.com/rrudakov/lessons-planner/internal/requestid"
 )
 
@@ -22,6 +26,7 @@ const (
 	requestIDStub         = "dummy-request-id"
 	httpRequestLogMessage = "HTTP request"
 	requestPattern        = "GET /users/{id}"
+	currentSpaceIDStub    = 20
 )
 
 func newLogger(buf *bytes.Buffer) *slog.Logger {
@@ -542,4 +547,92 @@ func decodeLogLine(t *testing.T, logMsg string) map[string]any {
 	}
 
 	return result
+}
+
+type testSpaces struct {
+	err          error
+	currentSpace db.Space
+}
+
+func (s *testSpaces) GetOldestSpace(_ context.Context) (db.Space, error) {
+	return s.currentSpace, s.err
+}
+
+func TestWithCurrentSpace(t *testing.T) {
+	testCases := []struct {
+		name           string
+		spaces         currentSpaceFetcher
+		wantStatus     int
+		wantLogMsg     string
+		wantNextCalled bool
+	}{
+		{
+			name: "space found",
+			spaces: &testSpaces{
+				currentSpace: db.Space{ID: currentSpaceIDStub},
+			},
+			wantStatus:     http.StatusOK,
+			wantNextCalled: true,
+		},
+		{
+			name: "no rows",
+			spaces: &testSpaces{
+				err: pgx.ErrNoRows,
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantLogMsg: "No space found, did you seed the database?",
+		},
+		{
+			name: "unknown database error",
+			spaces: &testSpaces{
+				err: errors.New("boom!!!"),
+			},
+			wantStatus: http.StatusInternalServerError,
+			wantLogMsg: "Unable to perform database query to fetch current space",
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			buf := &bytes.Buffer{}
+			logger := newLogger(buf)
+			e := &env{
+				logger: logger,
+				spaces: tc.spaces,
+			}
+			var called bool
+			var gotSpaceID int64
+			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusOK)
+				called = true
+				gotSpaceID, _ = currentspace.FromContext(r.Context())
+			})
+			wrapped := e.withCurrentSpace(handler)
+
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			w := httptest.NewRecorder()
+
+			wrapped.ServeHTTP(w, req)
+
+			if w.Code != tc.wantStatus {
+				t.Errorf("got status %d, want %d", w.Code, tc.wantStatus)
+			}
+
+			if tc.wantLogMsg != "" {
+				gotLog := decodeLogLine(t, buf.String())
+				if gotLog["msg"] != tc.wantLogMsg {
+					t.Errorf("got log msg %q, want %q", gotLog["msg"], tc.wantLogMsg)
+				}
+			} else if buf.Len() > 0 {
+				t.Error("got non-empty log msg, expect none")
+			}
+
+			if called != tc.wantNextCalled {
+				t.Fatalf("got next called %t, want %t", called, tc.wantNextCalled)
+			}
+
+			if tc.wantNextCalled && gotSpaceID != currentSpaceIDStub {
+				t.Errorf("got space ID %d, want %d", gotSpaceID, currentSpaceIDStub)
+			}
+		})
+	}
 }

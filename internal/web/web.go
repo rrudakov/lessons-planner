@@ -18,6 +18,7 @@ type env struct {
 	dbPool   *pgxpool.Pool
 	queries  *db.Queries
 	dbPinger pinger
+	spaces   currentSpaceFetcher
 }
 
 type pinger interface {
@@ -52,6 +53,7 @@ func NewHandler(logger *slog.Logger, dbPool *pgxpool.Pool) http.Handler {
 		dbPool:   dbPool,
 		dbPinger: dbPool,
 		queries:  queries,
+		spaces:   queries,
 	}
 
 	mux := http.NewServeMux()

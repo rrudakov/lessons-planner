@@ -1,13 +1,18 @@
 package web
 
 import (
+	"context"
 	"crypto/rand"
+	"errors"
 	"log/slog"
 	"net/http"
 	"regexp"
 	"runtime/debug"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/rrudakov/lessons-planner/internal/currentspace"
+	"github.com/rrudakov/lessons-planner/internal/db"
 	"github.com/rrudakov/lessons-planner/internal/requestid"
 )
 
@@ -129,5 +134,35 @@ func (e *env) withLogging(h http.Handler) http.Handler {
 			slog.Int("responseBodySize", rr.storedBodySize),
 			slog.Duration("responseDuration", elapsed),
 		)
+	})
+}
+
+type currentSpaceFetcher interface {
+	GetOldestSpace(ctx context.Context) (db.Space, error)
+}
+
+func (e *env) withCurrentSpace(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		currentSpace, err := e.spaces.GetOldestSpace(r.Context())
+		if errors.Is(err, pgx.ErrNoRows) {
+			e.logger.ErrorContext(
+				r.Context(),
+				"No space found, did you seed the database?",
+				"error", err,
+			)
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
+		if err != nil {
+			e.logger.ErrorContext(
+				r.Context(),
+				"Unable to perform database query to fetch current space",
+				"error", err,
+			)
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
+		newCtx := currentspace.NewContext(r.Context(), currentSpace.ID)
+		h.ServeHTTP(w, r.WithContext(newCtx))
 	})
 }
