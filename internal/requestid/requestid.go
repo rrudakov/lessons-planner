@@ -16,8 +16,8 @@ func NewContext(ctx context.Context, id string) context.Context {
 }
 
 // FromContext tries to fetch requestID from the provided ctx and
-// return it as a string.  If value is missing or cannot be coerced to
-// a string, the second returned value is false.
+// return it as a string.  If value is missing the second returned
+// value is false.
 func FromContext(ctx context.Context) (string, bool) {
 	requestID, ok := ctx.Value(requestIDKey{}).(string)
 	return requestID, ok

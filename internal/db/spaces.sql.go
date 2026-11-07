@@ -34,6 +34,29 @@ func (q *Queries) CreateSpace(ctx context.Context, arg CreateSpaceParams) (Space
 	return i, err
 }
 
+const getOldestSpace = `-- name: GetOldestSpace :one
+SELECT
+  id, display_name, time_zone, created_at, updated_at
+FROM
+  spaces
+ORDER BY
+  id
+LIMIT 1
+`
+
+func (q *Queries) GetOldestSpace(ctx context.Context) (Space, error) {
+	row := q.db.QueryRow(ctx, getOldestSpace)
+	var i Space
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.TimeZone,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getSpace = `-- name: GetSpace :one
 SELECT
   id, display_name, time_zone, created_at, updated_at

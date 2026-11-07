@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"fmt"
+	"encoding/json/v2"
 	"log/slog"
 	"strings"
 	"testing"
@@ -12,9 +12,9 @@ import (
 	"github.com/rrudakov/lessons-planner/internal/requestid"
 )
 
-func NewContextTest(t *testing.T) {
+func TestNewContext(t *testing.T) {
 	ctx := context.Background()
-	requestID := rand.Text()
+	requestID := "hello"
 	newCtx := requestid.NewContext(ctx, requestID)
 
 	got, ok := requestid.FromContext(newCtx)
@@ -28,7 +28,60 @@ func NewContextTest(t *testing.T) {
 	}
 }
 
-func NewLogHandlerTest(t *testing.T) {
+func TestFromContext(t *testing.T) {
+	testCases := []struct {
+		name      string
+		ctx       context.Context
+		wantOK    bool
+		wantValue string
+	}{
+		{
+			name:      "empty context",
+			ctx:       context.Background(),
+			wantOK:    false,
+			wantValue: "",
+		},
+		{
+			name:      "non-empty context",
+			ctx:       requestid.NewContext(context.Background(), "hello"),
+			wantOK:    true,
+			wantValue: "hello",
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := requestid.FromContext(tc.ctx)
+
+			if ok != tc.wantOK {
+				t.Errorf("got ok %t, want %t", ok, tc.wantOK)
+			}
+
+			if got != tc.wantValue {
+				t.Errorf("got requestID in the context %q, want %q", got, tc.wantValue)
+			}
+		})
+	}
+}
+
+func decodeLogLine(t *testing.T, logMsg string) map[string]any {
+	t.Helper()
+
+	gotLines := strings.Split(strings.Trim(logMsg, "\n"), "\n")
+
+	if len(logMsg) == 0 || len(gotLines) != 1 {
+		t.Fatalf("got log %q, expect it to be exactly one line", logMsg)
+	}
+
+	var result map[string]any
+	err := json.Unmarshal([]byte(logMsg), &result)
+	if err != nil {
+		t.Fatalf("got log %q, expect it to be a valid JSON", logMsg)
+	}
+
+	return result
+}
+
+func TestNewLogHandler(t *testing.T) {
 	buf := &bytes.Buffer{}
 	handler := slog.NewJSONHandler(buf, nil)
 	wrapped := requestid.NewLogHandler(handler)
@@ -36,10 +89,9 @@ func NewLogHandlerTest(t *testing.T) {
 	ctx := requestid.NewContext(context.Background(), requestID)
 	logger := slog.New(wrapped)
 	logger.InfoContext(ctx, "Test message")
-	logMsg := buf.String()
-	want := fmt.Sprintf("requestID=%s", requestID)
+	got := decodeLogLine(t, buf.String())
 
-	if !strings.Contains(logMsg, want) {
-		t.Errorf("got log %q, want it to contain %q", logMsg, want)
+	if got["requestID"] != requestID {
+		t.Errorf("got requestID %q, want %q", got["requestID"], requestID)
 	}
 }

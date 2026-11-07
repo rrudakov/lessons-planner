@@ -19,3 +19,12 @@ FROM
   spaces
 WHERE
   id = $1;
+
+-- name: GetOldestSpace :one
+SELECT
+  *
+FROM
+  spaces
+ORDER BY
+  id
+LIMIT 1;
