@@ -32,7 +32,7 @@ func TestHealth(t *testing.T) {
 	handler := web.NewHandler(slog.New(slog.DiscardHandler), nil)
 	for _, tc := range testCases {
 		t.Run(tc.method, func(t *testing.T) {
-			req := httptest.NewRequest(tc.method, "/health", nil)
+			req := httptest.NewRequest(tc.method, "/healthz", nil)
 			w := httptest.NewRecorder()
 			handler.ServeHTTP(w, req)
 
