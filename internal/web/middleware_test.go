@@ -552,9 +552,11 @@ func decodeLogLine(t *testing.T, logMsg string) map[string]any {
 type testSpaces struct {
 	err          error
 	currentSpace db.Space
+	callCount    int
 }
 
 func (s *testSpaces) GetOldestSpace(_ context.Context) (db.Space, error) {
+	s.callCount++
 	return s.currentSpace, s.err
 }
 
@@ -585,7 +587,7 @@ func TestWithCurrentSpace(t *testing.T) {
 		{
 			name: "unknown database error",
 			spaces: &testSpaces{
-				err: errors.New("boom!!!"),
+				err: errors.New("boom"),
 			},
 			wantStatus: http.StatusInternalServerError,
 			wantLogMsg: "Unable to perform database query to fetch current space",

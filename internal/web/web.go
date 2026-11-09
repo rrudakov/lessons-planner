@@ -3,11 +3,13 @@ package web
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/rrudakov/lessons-planner/internal/currentspace"
 	"github.com/rrudakov/lessons-planner/internal/db"
 )
 
@@ -19,6 +21,7 @@ type env struct {
 	queries  *db.Queries
 	dbPinger pinger
 	spaces   currentSpaceFetcher
+	students studentsFetcher
 }
 
 type pinger interface {
@@ -45,6 +48,56 @@ func (e *env) getReady(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
+type studentsFetcher interface {
+	ListStudents(ctx context.Context, spaceID int64) ([]db.Student, error)
+}
+
+func mustFetchCurrentSpaceID(ctx context.Context) int64 {
+	spaceID, ok := currentspace.FromContext(ctx)
+	if !ok {
+		panic("no current spaceID in the request context")
+	}
+	return spaceID
+}
+
+func (e *env) getStudentsList(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	spaceID := mustFetchCurrentSpaceID(ctx)
+	students, err := e.students.ListStudents(ctx, spaceID)
+	if err != nil {
+		e.logger.ErrorContext(ctx, "List students database error", "error", err)
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	for _, student := range students {
+		_, err = fmt.Fprintf(
+			w, "#%d: First name: %s, Last name: %s\n",
+			student.ID,
+			student.FirstName,
+			student.LastName,
+		)
+		if err != nil {
+			e.logger.WarnContext(ctx, "Unable to write response", "error", err)
+			break
+		}
+	}
+}
+
+func (e *env) spaceRoute(mux *http.ServeMux, pattern string, handler http.HandlerFunc) {
+	mux.Handle(pattern, e.withCurrentSpace(handler))
+}
+
+func (e *env) handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", e.getHealth)
+	mux.HandleFunc("GET /readyz", e.getReady)
+
+	e.spaceRoute(mux, "GET /students", e.getStudentsList)
+
+	return withRequestID(e.withLogging(e.recoverPanic(mux)))
+}
+
 // NewHandler returns an HTTP handler that holds all the app routes.
 func NewHandler(logger *slog.Logger, dbPool *pgxpool.Pool) http.Handler {
 	queries := db.New(dbPool)
@@ -54,11 +107,8 @@ func NewHandler(logger *slog.Logger, dbPool *pgxpool.Pool) http.Handler {
 		dbPinger: dbPool,
 		queries:  queries,
 		spaces:   queries,
+		students: queries,
 	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", e.getHealth)
-	mux.HandleFunc("GET /readyz", e.getReady)
-
-	return withRequestID(e.withLogging(e.recoverPanic(mux)))
+	return e.handler()
 }
