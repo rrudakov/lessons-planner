@@ -3,7 +3,6 @@ package web
 import (
 	"bytes"
 	"context"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -26,17 +25,7 @@ const (
 	requestIDStub         = "dummy-request-id"
 	httpRequestLogMessage = "HTTP request"
 	requestPattern        = "GET /users/{id}"
-	currentSpaceIDStub    = 20
 )
-
-func newLogger(buf *bytes.Buffer) *slog.Logger {
-	opts := &slog.HandlerOptions{
-		Level: slog.LevelDebug,
-	}
-
-	handler := slog.NewJSONHandler(buf, opts)
-	return slog.New(requestid.NewLogHandler(handler))
-}
 
 func TestRecoverPanic(t *testing.T) {
 	testCases := []struct {
@@ -531,39 +520,10 @@ func TestWithLoggingRequestPattern(t *testing.T) {
 	}
 }
 
-func decodeLogLine(t *testing.T, logMsg string) map[string]any {
-	t.Helper()
-
-	gotLines := strings.Split(strings.Trim(logMsg, "\n"), "\n")
-
-	if len(logMsg) == 0 || len(gotLines) != 1 {
-		t.Fatalf("got log %q, expect it to be exactly one line", logMsg)
-	}
-
-	var result map[string]any
-	err := json.Unmarshal([]byte(logMsg), &result)
-	if err != nil {
-		t.Fatalf("got log %q, expect it to be a valid JSON", logMsg)
-	}
-
-	return result
-}
-
-type testSpaces struct {
-	err          error
-	currentSpace db.Space
-	callCount    int
-}
-
-func (s *testSpaces) GetOldestSpace(_ context.Context) (db.Space, error) {
-	s.callCount++
-	return s.currentSpace, s.err
-}
-
 func TestWithCurrentSpace(t *testing.T) {
 	testCases := []struct {
 		name           string
-		spaces         currentSpaceFetcher
+		spaces         spacesStore
 		wantStatus     int
 		wantLogMsg     string
 		wantNextCalled bool

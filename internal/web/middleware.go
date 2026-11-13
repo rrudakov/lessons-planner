@@ -137,7 +137,7 @@ func (e *env) withLogging(h http.Handler) http.Handler {
 	})
 }
 
-type currentSpaceFetcher interface {
+type spacesStore interface {
 	GetOldestSpace(ctx context.Context) (db.Space, error)
 }
 
@@ -165,4 +165,12 @@ func (e *env) withCurrentSpace(h http.Handler) http.Handler {
 		newCtx := currentspace.NewContext(r.Context(), currentSpace.ID)
 		h.ServeHTTP(w, r.WithContext(newCtx))
 	})
+}
+
+func mustFetchCurrentSpaceID(ctx context.Context) int64 {
+	spaceID, ok := currentspace.FromContext(ctx)
+	if !ok {
+		panic("no current spaceID in the request context")
+	}
+	return spaceID
 }
