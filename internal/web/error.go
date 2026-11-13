@@ -13,7 +13,7 @@ type appError struct {
 	code    int
 }
 
-func newInternalServerError(err error, msg string) *appError {
+func newServerError(err error, msg string) error {
 	return &appError{
 		err:     err,
 		message: msg,
@@ -21,19 +21,19 @@ func newInternalServerError(err error, msg string) *appError {
 	}
 }
 
-func newBadRequestError(err error, msg string) *appError {
+func newClientError(err error, code int, msg string) error {
 	return &appError{
 		err:     err,
 		message: msg,
-		code:    http.StatusBadRequest,
+		code:    code,
 	}
 }
 
 func (e *appError) Error() string {
 	if e.err != nil {
-		return fmt.Sprintf("app: %s", e.err.Error())
+		return fmt.Sprintf("%s: %s", e.message, e.err)
 	}
-	return fmt.Sprintf("app: error code %d", e.code)
+	return e.message
 }
 
 func (e *appError) Unwrap() error {
@@ -56,7 +56,7 @@ func (e *env) adaptHandler(h appHandler) http.HandlerFunc {
 				r.Context(),
 				logLevel,
 				appErr.message,
-				slog.String("error", appErr.Error()),
+				slog.Any("error", appErr.err),
 			)
 			http.Error(w, http.StatusText(appErr.code), appErr.code)
 			return
@@ -66,11 +66,10 @@ func (e *env) adaptHandler(h appHandler) http.HandlerFunc {
 				r.Context(),
 				slog.LevelError,
 				"Unexpected app handler error",
-				slog.String("error", err.Error()),
+				slog.Any("error", err),
 			)
 			code := http.StatusInternalServerError
 			http.Error(w, http.StatusText(code), code)
-			return
 		}
 	}
 }

@@ -8,7 +8,7 @@ func (e *env) spaceRoute(mux *http.ServeMux, pattern string, handler http.Handle
 
 func (e *env) addRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /healthz", e.getHealth)
-	mux.HandleFunc("GET /readyz", e.adaptHandler(e.getReady))
+	mux.HandleFunc("GET /readyz", e.getReady)
 
 	e.spaceRoute(mux, "GET /students", e.adaptHandler(e.getStudentsList))
 	e.spaceRoute(mux, "POST /students", e.adaptHandler(e.createStudent))

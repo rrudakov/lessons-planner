@@ -21,7 +21,7 @@ func (e *env) getStudentsList(w http.ResponseWriter, r *http.Request) error {
 	spaceID := mustFetchCurrentSpaceID(ctx)
 	students, err := e.students.ListStudents(ctx, spaceID)
 	if err != nil {
-		return newInternalServerError(err, "List students database error")
+		return newServerError(err, "List students database error")
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	for _, student := range students {
@@ -45,14 +45,10 @@ func (e *env) createStudent(w http.ResponseWriter, r *http.Request) error {
 	r.Body = http.MaxBytesReader(w, r.Body, maxStudentBodySize)
 	err := r.ParseForm()
 	if sizeErr, ok := errors.AsType[*http.MaxBytesError](err); ok {
-		return &appError{
-			err:     sizeErr,
-			message: "Request body is too large",
-			code:    http.StatusRequestEntityTooLarge,
-		}
+		return newClientError(sizeErr, http.StatusRequestEntityTooLarge, "Request body is too large")
 	}
 	if err != nil {
-		return newBadRequestError(err, "Create student request parsing error")
+		return newClientError(err, http.StatusBadRequest, "Create student request parsing error")
 	}
 
 	firstName := r.PostForm.Get("firstName")
@@ -65,7 +61,7 @@ func (e *env) createStudent(w http.ResponseWriter, r *http.Request) error {
 	}
 	_, err = e.students.CreateStudent(ctx, studentParams)
 	if err != nil {
-		return newInternalServerError(err, "Create student database error")
+		return newServerError(err, "Create student database error")
 	}
 	http.Redirect(w, r, "/students", http.StatusSeeOther)
 	return nil

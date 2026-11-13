@@ -79,7 +79,7 @@ func TestReady(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/readyz", nil)
 			w := httptest.NewRecorder()
 			timeBefore := time.Now()
-			e.adaptHandler(e.getReady)(w, req)
+			e.getReady(w, req)
 			timeAfter := time.Now()
 
 			if gotStatus := w.Code; gotStatus != tc.wantStatus {
