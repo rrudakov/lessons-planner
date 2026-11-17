@@ -592,7 +592,7 @@ separate space for every new registered teacher.
 
 - [x] Finish health check API.
 - [x] Middleware: request logging, panic recovery, request IDs.
-- [ ] First slice, add a student + list of students.  This includes
+- [x] First slice, add a student + list of students.  This includes
       migrations + seed data, also the "current space" middleware that
       inserts the seeded space.
 - [ ] templ components and HTMX for interactivity.

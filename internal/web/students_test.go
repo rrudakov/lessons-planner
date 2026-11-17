@@ -7,15 +7,19 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/rrudakov/lessons-planner/internal/db"
 )
 
 type testStudents struct {
-	students      []db.Student
-	err           error
-	storedSpaceID int64
+	students            []db.Student
+	err                 error
+	storedSpaceID       int64
+	storedStudentParams db.CreateStudentParams
+	createCalled        bool
 }
 
 func (s *testStudents) ListStudents(_ context.Context, spaceID int64) ([]db.Student, error) {
@@ -23,8 +27,10 @@ func (s *testStudents) ListStudents(_ context.Context, spaceID int64) ([]db.Stud
 	return s.students, s.err
 }
 
-func (s *testStudents) CreateStudent(_ context.Context, _ db.CreateStudentParams) (db.Student, error) {
-	return db.Student{}, nil
+func (s *testStudents) CreateStudent(_ context.Context, params db.CreateStudentParams) (db.Student, error) {
+	s.storedStudentParams = params
+	s.createCalled = true
+	return db.Student{}, s.err
 }
 
 func TestStudentsList(t *testing.T) {
@@ -93,6 +99,115 @@ func TestStudentsList(t *testing.T) {
 
 			if tc.students.storedSpaceID != currentSpaceIDStub {
 				t.Errorf("got current space ID %d, want %d", tc.students.storedSpaceID, currentSpaceIDStub)
+			}
+		})
+	}
+}
+
+func TestCreateStudent(t *testing.T) {
+	testCases := []struct {
+		name               string
+		students           *testStudents
+		formData           url.Values
+		wantCode           int
+		wantLocationHeader string
+		wantStudent        db.CreateStudentParams
+		wantCreateCalled   bool
+	}{
+		{
+			name:     "valid form",
+			students: &testStudents{},
+			formData: url.Values{
+				"firstName": {" John"},
+				"lastName":  {"Doe "},
+			},
+			wantCode:           http.StatusSeeOther,
+			wantLocationHeader: "/students",
+			wantStudent: db.CreateStudentParams{
+				SpaceID:   currentSpaceIDStub,
+				FirstName: "John",
+				LastName:  "Doe",
+			},
+			wantCreateCalled: true,
+		},
+		{
+			name:     "invalid form",
+			students: &testStudents{},
+			formData: url.Values{
+				"firstName": {""},
+				"lastName":  {""},
+			},
+			wantCode: http.StatusUnprocessableEntity,
+		},
+		{
+			name: "db error",
+			students: &testStudents{
+				err: errors.New("db error"),
+			},
+			formData: url.Values{
+				"firstName": {"John"},
+				"lastName":  {"Doe"},
+			},
+			wantCode: http.StatusInternalServerError,
+			wantStudent: db.CreateStudentParams{
+				SpaceID:   currentSpaceIDStub,
+				FirstName: "John",
+				LastName:  "Doe",
+			},
+			wantCreateCalled: true,
+		},
+		{
+			name:     "body too large",
+			students: &testStudents{},
+			formData: url.Values{
+				"firstName": {strings.Repeat("A", maxStudentBodySize+1)},
+			},
+			wantCode: http.StatusRequestEntityTooLarge,
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			spaces := &testSpaces{currentSpace: db.Space{ID: currentSpaceIDStub}}
+			e := &env{
+				logger:   slog.New(slog.DiscardHandler),
+				spaces:   spaces,
+				students: tc.students,
+			}
+			handler := e.handler()
+
+			body := strings.NewReader(tc.formData.Encode())
+			req := httptest.NewRequest(http.MethodPost, "/students", body)
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+
+			if w.Code != tc.wantCode {
+				t.Errorf("got code %d, want %d", w.Code, tc.wantCode)
+			}
+
+			gotLocationHeader := w.Header().Get("Location")
+			if gotLocationHeader != tc.wantLocationHeader {
+				t.Errorf(
+					"got location header %q, want %q",
+					gotLocationHeader,
+					tc.wantLocationHeader,
+				)
+			}
+
+			if tc.students.storedStudentParams != tc.wantStudent {
+				t.Errorf(
+					"got student params %+v, want %+v",
+					tc.students.storedStudentParams,
+					tc.wantStudent,
+				)
+			}
+
+			if tc.students.createCalled != tc.wantCreateCalled {
+				t.Errorf(
+					"got create called %t, want %t",
+					tc.students.createCalled,
+					tc.wantCreateCalled,
+				)
 			}
 		})
 	}

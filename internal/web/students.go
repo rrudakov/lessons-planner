@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/rrudakov/lessons-planner/internal/db"
+	"github.com/rrudakov/lessons-planner/internal/student"
 )
 
 const maxStudentBodySize = 4096
@@ -51,13 +52,23 @@ func (e *env) createStudent(w http.ResponseWriter, r *http.Request) error {
 		return newClientError(err, http.StatusBadRequest, "Create student request parsing error")
 	}
 
-	firstName := r.PostForm.Get("firstName")
-	lastName := r.PostForm.Get("lastName")
+	input := student.Input{
+		FirstName: r.PostForm.Get("firstName"),
+		LastName:  r.PostForm.Get("lastName"),
+	}
+	out, err := student.Validate(input)
+	if studentErr, ok := errors.AsType[*student.ValidationError](err); ok {
+		return newClientError(studentErr, http.StatusUnprocessableEntity, "Student is invalid")
+	}
+
+	if err != nil {
+		return newServerError(err, "Unexpected error during student input validation")
+	}
 
 	studentParams := db.CreateStudentParams{
 		SpaceID:   spaceID,
-		FirstName: firstName,
-		LastName:  lastName,
+		FirstName: out.FirstName,
+		LastName:  out.LastName,
 	}
 	_, err = e.students.CreateStudent(ctx, studentParams)
 	if err != nil {
