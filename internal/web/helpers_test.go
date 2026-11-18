@@ -13,9 +13,8 @@ import (
 )
 
 const (
-	textPlainContentType = "text/plain; charset=utf-8"
-	textHTMLContentType  = "text/html; charset=utf-8"
-	currentSpaceIDStub   = 20
+	textHTMLContentType = "text/html; charset=utf-8"
+	currentSpaceIDStub  = 20
 )
 
 type testDBPinger struct {

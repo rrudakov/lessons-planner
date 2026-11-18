@@ -30,9 +30,11 @@ func TestRender(t *testing.T) {
 	testCases := []struct {
 		name            string
 		component       templ.Component
+		code            int
 		wantErr         bool
 		wantBody        string
 		wantContentType string
+		wantCode        int
 		writeErr        error
 		wantLog         string
 		wantLogLevel    string
@@ -45,13 +47,17 @@ func TestRender(t *testing.T) {
 			}),
 			wantBody:        "hello",
 			wantContentType: textHTMLContentType,
+			code:            http.StatusOK,
+			wantCode:        http.StatusOK,
 		},
 		{
 			name: "render error",
 			component: templ.ComponentFunc(func(_ context.Context, _ io.Writer) error {
 				return errStub
 			}),
-			wantErr: true,
+			wantErr:  true,
+			code:     http.StatusServiceUnavailable,
+			wantCode: http.StatusOK,
 		},
 		{
 			name: "write error",
@@ -63,6 +69,8 @@ func TestRender(t *testing.T) {
 			writeErr:        errStub,
 			wantLog:         "Unable to write response",
 			wantLogLevel:    slog.LevelWarn.String(),
+			code:            http.StatusNotFound,
+			wantCode:        http.StatusNotFound,
 		},
 	}
 	for _, tc := range testCases {
@@ -75,10 +83,14 @@ func TestRender(t *testing.T) {
 			buf := &bytes.Buffer{}
 			logger := newLogger(buf)
 			e := &env{logger: logger}
-			err := e.render(ctx, w, tc.component)
+			err := e.render(ctx, w, tc.component, tc.code)
 
 			if w.Body.String() != tc.wantBody {
 				t.Errorf("got body %q, want %q", w.Body.String(), tc.wantBody)
+			}
+
+			if w.Code != tc.wantCode {
+				t.Errorf("got code %d, want %d", w.Code, tc.wantCode)
 			}
 
 			gotContentType := w.Header().Get("Content-Type")

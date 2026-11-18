@@ -67,8 +67,8 @@ func TestStudentsList(t *testing.T) {
 				err: errors.New("boom"),
 			},
 			wantStatus:         http.StatusInternalServerError,
-			wantBodyToContain:  []string{http.StatusText(http.StatusInternalServerError)},
-			wantContentType:    textPlainContentType,
+			wantBodyToContain:  []string{"Something went wrong"},
+			wantContentType:    textHTMLContentType,
 			bodyMustNotContain: []string{"boom"},
 		},
 	}

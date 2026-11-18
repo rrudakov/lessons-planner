@@ -7,18 +7,21 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
 func TestAdaptHandler(t *testing.T) {
 	testCases := []struct {
-		name       string
-		handlerErr error
-		wantStatus int
-		wantBody   string
-		wantLogLvl string
-		wantLogMsg string
-		wantLogErr any
+		name               string
+		handlerErr         error
+		wantStatus         int
+		wantBody           string
+		wantContentType    string
+		bodyMustNotContain []string
+		wantLogLvl         string
+		wantLogMsg         string
+		wantLogErr         any
 	}{
 		{
 			name:       "no error",
@@ -32,11 +35,13 @@ func TestAdaptHandler(t *testing.T) {
 				http.StatusBadRequest,
 				"production is gone",
 			),
-			wantStatus: http.StatusBadRequest,
-			wantBody:   fmt.Sprintln(http.StatusText(http.StatusBadRequest)),
-			wantLogLvl: slog.LevelWarn.String(),
-			wantLogMsg: "production is gone",
-			wantLogErr: "boom",
+			wantStatus:         http.StatusBadRequest,
+			wantBody:           "Something is wrong with your request",
+			wantContentType:    textHTMLContentType,
+			bodyMustNotContain: []string{"boom", "production is gone"},
+			wantLogLvl:         slog.LevelWarn.String(),
+			wantLogMsg:         "production is gone",
+			wantLogErr:         "boom",
 		},
 		{
 			name: "server error",
@@ -44,20 +49,24 @@ func TestAdaptHandler(t *testing.T) {
 				errors.New("boom"),
 				"critical issue",
 			),
-			wantStatus: http.StatusInternalServerError,
-			wantBody:   fmt.Sprintln(http.StatusText(http.StatusInternalServerError)),
-			wantLogLvl: slog.LevelError.String(),
-			wantLogMsg: "critical issue",
-			wantLogErr: "boom",
+			wantStatus:         http.StatusInternalServerError,
+			wantBody:           "Something went wrong",
+			wantContentType:    textHTMLContentType,
+			bodyMustNotContain: []string{"boom", "critical issue"},
+			wantLogLvl:         slog.LevelError.String(),
+			wantLogMsg:         "critical issue",
+			wantLogErr:         "boom",
 		},
 		{
-			name:       "plain error",
-			handlerErr: errors.New("boom"),
-			wantStatus: http.StatusInternalServerError,
-			wantBody:   fmt.Sprintln(http.StatusText(http.StatusInternalServerError)),
-			wantLogLvl: slog.LevelError.String(),
-			wantLogMsg: "Unexpected app handler error",
-			wantLogErr: "boom",
+			name:               "plain error",
+			handlerErr:         errors.New("boom"),
+			wantStatus:         http.StatusInternalServerError,
+			wantBody:           "Something went wrong",
+			wantContentType:    textHTMLContentType,
+			bodyMustNotContain: []string{"boom"},
+			wantLogLvl:         slog.LevelError.String(),
+			wantLogMsg:         "Unexpected app handler error",
+			wantLogErr:         "boom",
 		},
 		{
 			name: "wrapped appError",
@@ -65,20 +74,24 @@ func TestAdaptHandler(t *testing.T) {
 				"hello: %w",
 				newServerError(errors.New("boom"), "bye"),
 			),
-			wantStatus: http.StatusInternalServerError,
-			wantBody:   fmt.Sprintln(http.StatusText(http.StatusInternalServerError)),
-			wantLogLvl: slog.LevelError.String(),
-			wantLogMsg: "bye",
-			wantLogErr: "boom",
+			wantStatus:         http.StatusInternalServerError,
+			bodyMustNotContain: []string{"boom", "bye"},
+			wantBody:           "Something went wrong",
+			wantContentType:    textHTMLContentType,
+			wantLogLvl:         slog.LevelError.String(),
+			wantLogMsg:         "bye",
+			wantLogErr:         "boom",
 		},
 		{
-			name:       "nil cause",
-			handlerErr: newClientError(nil, http.StatusBadRequest, "invalid"),
-			wantStatus: http.StatusBadRequest,
-			wantBody:   fmt.Sprintln(http.StatusText(http.StatusBadRequest)),
-			wantLogLvl: slog.LevelWarn.String(),
-			wantLogMsg: "invalid",
-			wantLogErr: nil,
+			name:               "nil cause",
+			handlerErr:         newClientError(nil, http.StatusBadRequest, "invalid"),
+			wantStatus:         http.StatusBadRequest,
+			wantBody:           "Something is wrong with your request",
+			wantContentType:    textHTMLContentType,
+			bodyMustNotContain: []string{"invalid"},
+			wantLogLvl:         slog.LevelWarn.String(),
+			wantLogMsg:         "invalid",
+			wantLogErr:         nil,
 		},
 	}
 	for _, tc := range testCases {
@@ -88,12 +101,12 @@ func TestAdaptHandler(t *testing.T) {
 			e := &env{
 				logger: logger,
 			}
-			h := func(w http.ResponseWriter, r *http.Request) error {
+			h := func(w http.ResponseWriter, _ *http.Request) error {
 				if tc.handlerErr != nil {
 					return tc.handlerErr
 				}
 				w.WriteHeader(http.StatusAccepted)
-				fmt.Fprint(w, "The default body")
+				_, _ = fmt.Fprint(w, "The default body")
 				return nil
 			}
 			a := e.adaptHandler(h)
@@ -105,8 +118,20 @@ func TestAdaptHandler(t *testing.T) {
 				t.Errorf("got status %d, want %d", w.Code, tc.wantStatus)
 			}
 
-			if w.Body.String() != tc.wantBody {
-				t.Errorf("got body %q, want %q", w.Body.String(), tc.wantBody)
+			gotBody := w.Body.String()
+			if !strings.Contains(gotBody, tc.wantBody) {
+				t.Errorf("got body %q, want it to contain %q", gotBody, tc.wantBody)
+			}
+
+			for _, s := range tc.bodyMustNotContain {
+				if strings.Contains(gotBody, s) {
+					t.Errorf("got body %q, want it to not contain %q", gotBody, s)
+				}
+			}
+
+			gotContentType := w.Header().Get("Content-Type")
+			if gotContentType != tc.wantContentType {
+				t.Errorf("got content type %q, want %q", gotContentType, tc.wantContentType)
 			}
 
 			gotLogStr := buf.String()

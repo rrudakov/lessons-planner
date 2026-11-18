@@ -24,7 +24,7 @@ func (e *env) getStudentsList(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return newServerError(err, "List students database error")
 	}
-	return e.render(ctx, w, view.StudentsListPage(students))
+	return e.render(ctx, w, view.StudentsListPage(students), http.StatusOK)
 }
 
 func (e *env) createStudent(w http.ResponseWriter, r *http.Request) error {

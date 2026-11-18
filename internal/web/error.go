@@ -44,6 +44,7 @@ type appHandler func(http.ResponseWriter, *http.Request) error
 
 func (e *env) adaptHandler(h appHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
 		err := h(w, r)
 		if appErr, ok := errors.AsType[*appError](err); ok {
 			var logLevel slog.Level
@@ -52,24 +53,11 @@ func (e *env) adaptHandler(h appHandler) http.HandlerFunc {
 			} else {
 				logLevel = slog.LevelWarn
 			}
-			e.logger.LogAttrs(
-				r.Context(),
-				logLevel,
-				appErr.message,
-				slog.Any("error", appErr.err),
-			)
-			http.Error(w, http.StatusText(appErr.code), appErr.code)
-			return
-		}
-		if err != nil {
-			e.logger.LogAttrs(
-				r.Context(),
-				slog.LevelError,
-				"Unexpected app handler error",
-				slog.Any("error", err),
-			)
-			code := http.StatusInternalServerError
-			http.Error(w, http.StatusText(code), code)
+			e.logger.LogAttrs(ctx, logLevel, appErr.message, slog.Any("error", appErr.err))
+			e.renderError(ctx, w, appErr.code)
+		} else if err != nil {
+			e.logger.LogAttrs(ctx, slog.LevelError, "Unexpected app handler error", slog.Any("error", err))
+			e.renderError(ctx, w, http.StatusInternalServerError)
 		}
 	}
 }

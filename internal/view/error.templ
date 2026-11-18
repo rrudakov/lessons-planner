@@ -1,0 +1,36 @@
+package view
+
+import "net/http"
+
+func errorTitle(code int) string {
+	switch code {
+	case http.StatusInternalServerError:
+		return "Something went wrong"
+	case http.StatusNotFound:
+		return "Page not found"
+	default:
+		return http.StatusText(code)
+	}
+}
+
+func errorText(code int) string {
+	switch {
+	case code >= 500:
+		return "Please try again later"
+	case code == http.StatusNotFound:
+		return "The page you requested doesn't exist"
+	default:
+		return "Something is wrong with your request"
+	}
+}
+
+templ errorFragment(code int) {
+	<article>
+		<h1>{ errorTitle(code) }</h1>
+		<p>{ errorText(code) }</p>
+	</article>
+}
+
+templ ErrorPage(code int) {
+	@BaseLayout(errorFragment(code), errorTitle(code))
+}
