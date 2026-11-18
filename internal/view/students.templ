@@ -1,0 +1,11 @@
+package view
+
+import "github.com/rrudakov/lessons-planner/internal/db"
+
+templ StudentsList(students []db.Student) {
+	<ul>
+		for _, student := range students {
+			<li>{ student.FirstName }: { student.LastName }</li>
+		}
+	</ul>
+}

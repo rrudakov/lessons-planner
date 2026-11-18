@@ -3,11 +3,11 @@ package web
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 
 	"github.com/rrudakov/lessons-planner/internal/db"
 	"github.com/rrudakov/lessons-planner/internal/student"
+	"github.com/rrudakov/lessons-planner/internal/view"
 )
 
 const maxStudentBodySize = 4096
@@ -24,20 +24,7 @@ func (e *env) getStudentsList(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return newServerError(err, "List students database error")
 	}
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	for _, student := range students {
-		_, err = fmt.Fprintf(
-			w, "#%d: First name: %s, Last name: %s\n",
-			student.ID,
-			student.FirstName,
-			student.LastName,
-		)
-		if err != nil {
-			e.logger.WarnContext(ctx, "Unable to write response", "error", err)
-			break
-		}
-	}
-	return nil
+	return e.render(ctx, w, view.StudentsList(students))
 }
 
 func (e *env) createStudent(w http.ResponseWriter, r *http.Request) error {

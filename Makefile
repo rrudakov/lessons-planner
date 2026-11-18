@@ -15,6 +15,10 @@ build:
 	go build -o ./bin ./cmd/lessons-planner-webapp
 .PHONY: build
 
+tidy:
+	go mod tidy
+.PHONY: tidy
+
 run-webapp: build
 	./bin/lessons-planner-webapp
 .PHONY: run-webapp
@@ -55,6 +59,10 @@ stop-db:
 gen-queries:
 	go tool sqlc generate
 .PHONY: gen-queries
+
+gen-templates:
+	go tool templ generate
+.PHONY: gen-templates
 
 reset-dev-db: check-reset-allowed migrate-reset migrate-up
 	go tool goose -dir ./seed -no-versioning up

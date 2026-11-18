@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -35,23 +34,24 @@ func (s *testStudents) CreateStudent(_ context.Context, params db.CreateStudentP
 
 func TestStudentsList(t *testing.T) {
 	testCases := []struct {
-		name            string
-		students        *testStudents
-		wantStatus      int
-		wantBody        string
-		wantContentType string
+		name               string
+		students           *testStudents
+		wantStatus         int
+		wantBodyToContain  []string
+		wantContentType    string
+		bodyMustNotContain []string
 	}{
 		{
 			name: "students found",
 			students: &testStudents{
 				students: []db.Student{
 					{ID: 1, FirstName: "John", LastName: "Doe"},
-					{ID: 2, FirstName: "Jane", LastName: "Doe"},
+					{ID: 2, FirstName: "Jane", LastName: "<script>"},
 				},
 			},
-			wantStatus:      http.StatusOK,
-			wantBody:        "#1: First name: John, Last name: Doe\n#2: First name: Jane, Last name: Doe\n",
-			wantContentType: textPlainContentType,
+			wantStatus:        http.StatusOK,
+			wantBodyToContain: []string{"John", "Doe", "Jane", "&lt;script&gt;"},
+			wantContentType:   textHTMLContentType,
 		},
 		{
 			name: "empty list",
@@ -59,16 +59,17 @@ func TestStudentsList(t *testing.T) {
 				students: nil,
 			},
 			wantStatus:      http.StatusOK,
-			wantContentType: textPlainContentType,
+			wantContentType: textHTMLContentType,
 		},
 		{
 			name: "database error",
 			students: &testStudents{
 				err: errors.New("boom"),
 			},
-			wantStatus:      http.StatusInternalServerError,
-			wantBody:        fmt.Sprintf("%s\n", http.StatusText(http.StatusInternalServerError)),
-			wantContentType: textPlainContentType,
+			wantStatus:         http.StatusInternalServerError,
+			wantBodyToContain:  []string{http.StatusText(http.StatusInternalServerError)},
+			wantContentType:    textPlainContentType,
+			bodyMustNotContain: []string{"boom"},
 		},
 	}
 	for _, tc := range testCases {
@@ -88,8 +89,16 @@ func TestStudentsList(t *testing.T) {
 				t.Errorf("got status %d, want %d", w.Code, tc.wantStatus)
 			}
 
-			if w.Body.String() != tc.wantBody {
-				t.Errorf("got body %q, want %q", w.Body.String(), tc.wantBody)
+			for _, s := range tc.wantBodyToContain {
+				if !strings.Contains(w.Body.String(), s) {
+					t.Errorf("got body %q, want it to contain %q", w.Body.String(), s)
+				}
+			}
+
+			for _, s := range tc.bodyMustNotContain {
+				if strings.Contains(w.Body.String(), s) {
+					t.Errorf("got body %q, want it to not contain %q", w.Body.String(), s)
+				}
 			}
 
 			gotContentType := w.Header().Get("Content-Type")
