@@ -2,10 +2,14 @@ package view
 
 import "github.com/rrudakov/lessons-planner/internal/db"
 
-templ StudentsList(students []db.Student) {
+templ studentsList(students []db.Student) {
 	<ul>
 		for _, student := range students {
 			<li>{ student.FirstName }: { student.LastName }</li>
 		}
 	</ul>
+}
+
+templ StudentsListPage(students []db.Student) {
+	@BaseLayout(studentsList(students), "List of students")
 }
