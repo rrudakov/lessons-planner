@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/rrudakov/lessons-planner/internal/db"
+	"github.com/rrudakov/lessons-planner/internal/view"
 )
 
 type testStudents struct {
@@ -127,8 +128,8 @@ func TestCreateStudent(t *testing.T) {
 			name:     "valid form",
 			students: &testStudents{},
 			formData: url.Values{
-				"firstName": {" John"},
-				"lastName":  {"Doe "},
+				view.FieldStudentFirstName: {" John"},
+				view.FieldStudentLastName:  {"Doe "},
 			},
 			wantCode:           http.StatusSeeOther,
 			wantLocationHeader: "/students",
@@ -143,8 +144,8 @@ func TestCreateStudent(t *testing.T) {
 			name:     "invalid form",
 			students: &testStudents{},
 			formData: url.Values{
-				"firstName": {""},
-				"lastName":  {""},
+				view.FieldStudentFirstName: {""},
+				view.FieldStudentLastName:  {""},
 			},
 			wantCode: http.StatusUnprocessableEntity,
 		},
@@ -154,8 +155,8 @@ func TestCreateStudent(t *testing.T) {
 				err: errors.New("db error"),
 			},
 			formData: url.Values{
-				"firstName": {"John"},
-				"lastName":  {"Doe"},
+				view.FieldStudentFirstName: {"John"},
+				view.FieldStudentLastName:  {"Doe"},
 			},
 			wantCode: http.StatusInternalServerError,
 			wantStudent: db.CreateStudentParams{
@@ -169,7 +170,7 @@ func TestCreateStudent(t *testing.T) {
 			name:     "body too large",
 			students: &testStudents{},
 			formData: url.Values{
-				"firstName": {strings.Repeat("A", maxStudentBodySize+1)},
+				view.FieldStudentFirstName: {strings.Repeat("A", maxStudentBodySize+1)},
 			},
 			wantCode: http.StatusRequestEntityTooLarge,
 		},

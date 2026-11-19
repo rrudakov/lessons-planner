@@ -1,8 +1,25 @@
 package view
 
-import "github.com/rrudakov/lessons-planner/internal/db"
+// Student holds a student's fields necessary to render a student as HTML.
+type Student struct {
+	FirstName string
+	LastName  string
+}
 
-templ studentsList(students []db.Student) {
+const (
+	// FieldStudentFirstName is the name of the first name field of the [StudentForm].
+	FieldStudentFirstName = "firstName"
+	// FieldStudentLastName is the name of the last name field of the [StudentForm].
+	FieldStudentLastName = "lastName"
+)
+
+// StudentForm holds the form data to create a new [Student].
+type StudentForm struct {
+	FirstName Field
+	LastName  Field
+}
+
+templ studentsList(students []Student) {
 	<ul>
 		for _, student := range students {
 			<li>{ student.FirstName }: { student.LastName }</li>
@@ -10,6 +27,6 @@ templ studentsList(students []db.Student) {
 	</ul>
 }
 
-templ StudentsListPage(students []db.Student) {
+templ StudentsListPage(students []Student) {
 	@BaseLayout(studentsList(students), "List of students")
 }

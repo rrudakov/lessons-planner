@@ -24,7 +24,14 @@ func (e *env) getStudentsList(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return newServerError(err, "List students database error")
 	}
-	return e.render(ctx, w, view.StudentsListPage(students), http.StatusOK)
+	viewStudents := make([]view.Student, len(students))
+	for i, s := range students {
+		viewStudents[i] = view.Student{
+			FirstName: s.FirstName,
+			LastName:  s.LastName,
+		}
+	}
+	return e.render(ctx, w, view.StudentsListPage(viewStudents), http.StatusOK)
 }
 
 func (e *env) createStudent(w http.ResponseWriter, r *http.Request) error {
@@ -40,8 +47,8 @@ func (e *env) createStudent(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	input := student.Input{
-		FirstName: r.PostForm.Get("firstName"),
-		LastName:  r.PostForm.Get("lastName"),
+		FirstName: r.PostForm.Get(view.FieldStudentFirstName),
+		LastName:  r.PostForm.Get(view.FieldStudentLastName),
 	}
 	out, err := student.Validate(input)
 	if studentErr, ok := errors.AsType[*student.ValidationError](err); ok {
