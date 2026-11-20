@@ -142,7 +142,7 @@ func (e *env) withCSRFProtection(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		if err := csrf.Check(r); err != nil {
-			e.logger.WarnContext(ctx, "CSRF check error", "error", err)
+			e.logger.WarnContext(ctx, "Cross-origin request rejected", "error", err)
 			e.renderError(ctx, w, http.StatusForbidden)
 			return
 		}

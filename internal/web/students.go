@@ -61,6 +61,9 @@ func (e *env) createStudent(w http.ResponseWriter, r *http.Request) error {
 			FirstName: view.Field{Value: input.FirstName, ErrorMessage: studentErr.FirstName},
 			LastName:  view.Field{Value: input.LastName, ErrorMessage: studentErr.LastName},
 		}
+		if isHTMX(w, r) {
+			return e.render(ctx, w, view.CreateStudentForm(form), http.StatusUnprocessableEntity)
+		}
 		return e.render(ctx, w, view.CreateStudentPage(form), http.StatusUnprocessableEntity)
 	}
 
@@ -76,6 +79,12 @@ func (e *env) createStudent(w http.ResponseWriter, r *http.Request) error {
 	_, err = e.students.CreateStudent(ctx, studentParams)
 	if err != nil {
 		return newServerError(err, "Create student database error")
+	}
+
+	if isHTMX(w, r) {
+		w.Header().Set("HX-Location", "/students")
+		w.WriteHeader(http.StatusCreated)
+		return nil
 	}
 	http.Redirect(w, r, "/students", http.StatusSeeOther)
 	return nil

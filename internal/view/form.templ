@@ -15,7 +15,7 @@ templ formGroup(content templ.Component) {
 }
 
 func errID(name string) string {
-	return fmt.Sprintf("%s-error", name)
+	return name + "-error"
 }
 
 templ textInput(name, label string, field Field) {

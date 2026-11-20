@@ -152,7 +152,7 @@ func TestCSRFMiddlewareWiring(t *testing.T) {
 			secFetchSiteHeader: "cross-site",
 			wantStatus:         http.StatusForbidden,
 			wantContentType:    textHTMLContentType,
-			wantWarnLogMsg:     "CSRF check error",
+			wantWarnLogMsg:     "Cross-origin request rejected",
 			wantWarnLogError:   "Sec-Fetch-Site",
 		},
 		{
@@ -162,7 +162,7 @@ func TestCSRFMiddlewareWiring(t *testing.T) {
 			secFetchSiteHeader: "same-site",
 			wantStatus:         http.StatusForbidden,
 			wantContentType:    textHTMLContentType,
-			wantWarnLogMsg:     "CSRF check error",
+			wantWarnLogMsg:     "Cross-origin request rejected",
 			wantWarnLogError:   "Sec-Fetch-Site",
 		},
 		{
@@ -188,7 +188,7 @@ func TestCSRFMiddlewareWiring(t *testing.T) {
 			originHeader:     "http://evil.example",
 			wantStatus:       http.StatusForbidden,
 			wantContentType:  textHTMLContentType,
-			wantWarnLogMsg:   "CSRF check error",
+			wantWarnLogMsg:   "Cross-origin request rejected",
 			wantWarnLogError: "Origin",
 		},
 		{

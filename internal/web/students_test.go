@@ -157,13 +157,16 @@ func TestCreateStudent(t *testing.T) {
 		name                 string
 		students             *testStudents
 		formData             url.Values
+		hxRequest            string
 		wantCode             int
 		wantLocationHeader   string
+		wantHXLocationHeader string
 		wantStudent          db.CreateStudentParams
 		wantCreateCalled     bool
 		wantBodyToContain    []string
 		wantBodyToNotContain []string
 		wantContentType      string
+		wantVaryHeader       string
 	}{
 		{
 			name:     "valid form",
@@ -180,9 +183,45 @@ func TestCreateStudent(t *testing.T) {
 				LastName:  "Doe",
 			},
 			wantCreateCalled: true,
+			wantVaryHeader:   "HX-Request",
 		},
 		{
-			name:     "invalid form",
+			name:     "valid form htmx",
+			students: &testStudents{},
+			formData: url.Values{
+				view.FieldStudentFirstName: {" John"},
+				view.FieldStudentLastName:  {"Doe "},
+			},
+			wantCode:             http.StatusCreated,
+			wantHXLocationHeader: "/students",
+			wantStudent: db.CreateStudentParams{
+				SpaceID:   currentSpaceIDStub,
+				FirstName: "John",
+				LastName:  "Doe",
+			},
+			wantCreateCalled: true,
+			hxRequest:        "true",
+			wantVaryHeader:   "HX-Request",
+		},
+		{
+			name:     "invalid form, HX-Request false",
+			students: &testStudents{},
+			formData: url.Values{
+				view.FieldStudentFirstName: {""},
+				view.FieldStudentLastName:  {""},
+			},
+			wantCode: http.StatusUnprocessableEntity,
+			wantBodyToContain: []string{
+				"Required",
+				"doctype",
+				"<head>",
+			},
+			wantContentType: textHTMLContentType,
+			hxRequest:       "false",
+			wantVaryHeader:  "HX-Request",
+		},
+		{
+			name:     "invalid form htmx",
 			students: &testStudents{},
 			formData: url.Values{
 				view.FieldStudentFirstName: {""},
@@ -192,7 +231,10 @@ func TestCreateStudent(t *testing.T) {
 			wantBodyToContain: []string{
 				"Required",
 			},
-			wantContentType: textHTMLContentType,
+			wantBodyToNotContain: []string{"<head>", "doctype"},
+			wantContentType:      textHTMLContentType,
+			hxRequest:            "true",
+			wantVaryHeader:       "HX-Request",
 		},
 		{
 			name:     "invalid form with non empty input",
@@ -208,6 +250,7 @@ func TestCreateStudent(t *testing.T) {
 				"aria-invalid",
 			},
 			wantContentType: textHTMLContentType,
+			wantVaryHeader:  "HX-Request",
 		},
 		{
 			name:     "escape input",
@@ -224,6 +267,7 @@ func TestCreateStudent(t *testing.T) {
 			},
 			wantBodyToNotContain: []string{"<script>"},
 			wantContentType:      textHTMLContentType,
+			wantVaryHeader:       "HX-Request",
 		},
 		{
 			name: "db error",
@@ -266,6 +310,9 @@ func TestCreateStudent(t *testing.T) {
 			body := strings.NewReader(tc.formData.Encode())
 			req := httptest.NewRequest(http.MethodPost, "/students", body)
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			if tc.hxRequest != "" {
+				req.Header.Set("HX-Request", tc.hxRequest)
+			}
 			w := httptest.NewRecorder()
 			handler.ServeHTTP(w, req)
 
@@ -273,13 +320,24 @@ func TestCreateStudent(t *testing.T) {
 				t.Errorf("got code %d, want %d", w.Code, tc.wantCode)
 			}
 
-			gotLocationHeader := w.Header().Get("Location")
-			if gotLocationHeader != tc.wantLocationHeader {
+			if gotLocationHeader := w.Header().Get("Location"); gotLocationHeader != tc.wantLocationHeader {
 				t.Errorf(
 					"got location header %q, want %q",
 					gotLocationHeader,
 					tc.wantLocationHeader,
 				)
+			}
+
+			if gotHXLocationHeader := w.Header().Get("HX-Location"); gotHXLocationHeader != tc.wantHXLocationHeader {
+				t.Errorf(
+					"got HX-Location header %q, want %q",
+					gotHXLocationHeader,
+					tc.wantHXLocationHeader,
+				)
+			}
+
+			if vary := w.Header().Get("Vary"); vary != tc.wantVaryHeader {
+				t.Errorf("got vary header %q, want %q", vary, tc.wantVaryHeader)
 			}
 
 			if gotContentType := w.Header().Get("Content-Type"); gotContentType != tc.wantContentType {
