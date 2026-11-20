@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -31,6 +32,43 @@ func (s *testStudents) CreateStudent(_ context.Context, params db.CreateStudentP
 	s.storedStudentParams = params
 	s.createCalled = true
 	return db.Student{}, s.err
+}
+
+func TestGetCreateStudentForm(t *testing.T) {
+	spaces := &testSpaces{currentSpace: db.Space{ID: currentSpaceIDStub}}
+	e := &env{
+		logger: slog.New(slog.DiscardHandler),
+		spaces: spaces,
+	}
+	handler := e.handler()
+	req := httptest.NewRequest(http.MethodGet, "/students/new", nil)
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Errorf("got code %d, want %d", w.Code, http.StatusOK)
+	}
+
+	if w.Header().Get("Content-Type") != textHTMLContentType {
+		t.Errorf("got content-type %q, want %q", w.Header().Get("Content-Type"), textHTMLContentType)
+	}
+
+	body := w.Body.String()
+
+	firstNameField := fmt.Sprintf("name=%q", view.FieldStudentFirstName)
+	if !strings.Contains(body, firstNameField) {
+		t.Errorf("got body %q, want it to contain %q", body, firstNameField)
+	}
+
+	lastNameField := fmt.Sprintf("name=%q", view.FieldStudentLastName)
+	if !strings.Contains(body, lastNameField) {
+		t.Errorf("got body %q, want it to contain %q", body, lastNameField)
+	}
+
+	postTarget := "action=\"/students\""
+	if !strings.Contains(body, postTarget) {
+		t.Errorf("got body %q, want it to contain %q", body, postTarget)
+	}
 }
 
 func TestStudentsList(t *testing.T) {
@@ -116,13 +154,16 @@ func TestStudentsList(t *testing.T) {
 
 func TestCreateStudent(t *testing.T) {
 	testCases := []struct {
-		name               string
-		students           *testStudents
-		formData           url.Values
-		wantCode           int
-		wantLocationHeader string
-		wantStudent        db.CreateStudentParams
-		wantCreateCalled   bool
+		name                 string
+		students             *testStudents
+		formData             url.Values
+		wantCode             int
+		wantLocationHeader   string
+		wantStudent          db.CreateStudentParams
+		wantCreateCalled     bool
+		wantBodyToContain    []string
+		wantBodyToNotContain []string
+		wantContentType      string
 	}{
 		{
 			name:     "valid form",
@@ -148,6 +189,41 @@ func TestCreateStudent(t *testing.T) {
 				view.FieldStudentLastName:  {""},
 			},
 			wantCode: http.StatusUnprocessableEntity,
+			wantBodyToContain: []string{
+				"Required",
+			},
+			wantContentType: textHTMLContentType,
+		},
+		{
+			name:     "invalid form with non empty input",
+			students: &testStudents{},
+			formData: url.Values{
+				view.FieldStudentFirstName: {" John "},
+				view.FieldStudentLastName:  {""},
+			},
+			wantCode: http.StatusUnprocessableEntity,
+			wantBodyToContain: []string{
+				"Required",
+				fmt.Sprintf("value=%q", " John "),
+				"aria-invalid",
+			},
+			wantContentType: textHTMLContentType,
+		},
+		{
+			name:     "escape input",
+			students: &testStudents{},
+			formData: url.Values{
+				view.FieldStudentFirstName: {"<script>"},
+				view.FieldStudentLastName:  {""},
+			},
+			wantCode: http.StatusUnprocessableEntity,
+			wantBodyToContain: []string{
+				"Required",
+				fmt.Sprintf("value=%q", "&lt;script&gt;"),
+				"aria-invalid",
+			},
+			wantBodyToNotContain: []string{"<script>"},
+			wantContentType:      textHTMLContentType,
 		},
 		{
 			name: "db error",
@@ -165,6 +241,7 @@ func TestCreateStudent(t *testing.T) {
 				LastName:  "Doe",
 			},
 			wantCreateCalled: true,
+			wantContentType:  textHTMLContentType,
 		},
 		{
 			name:     "body too large",
@@ -172,7 +249,8 @@ func TestCreateStudent(t *testing.T) {
 			formData: url.Values{
 				view.FieldStudentFirstName: {strings.Repeat("A", maxStudentBodySize+1)},
 			},
-			wantCode: http.StatusRequestEntityTooLarge,
+			wantCode:        http.StatusRequestEntityTooLarge,
+			wantContentType: textHTMLContentType,
 		},
 	}
 	for _, tc := range testCases {
@@ -202,6 +280,23 @@ func TestCreateStudent(t *testing.T) {
 					gotLocationHeader,
 					tc.wantLocationHeader,
 				)
+			}
+
+			if gotContentType := w.Header().Get("Content-Type"); gotContentType != tc.wantContentType {
+				t.Errorf("got content-type %q, want %q", gotContentType, tc.wantContentType)
+			}
+
+			responseBody := w.Body.String()
+			for _, s := range tc.wantBodyToContain {
+				if !strings.Contains(responseBody, s) {
+					t.Errorf("got body %q, want it to contain %q", responseBody, s)
+				}
+			}
+
+			for _, s := range tc.wantBodyToNotContain {
+				if strings.Contains(responseBody, s) {
+					t.Errorf("got body %q, want it to not contain %q", responseBody, s)
+				}
 			}
 
 			if tc.students.storedStudentParams != tc.wantStudent {

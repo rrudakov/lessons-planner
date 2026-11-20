@@ -1,0 +1,42 @@
+package view
+
+import "fmt"
+
+// Field represents a single field of a form.
+type Field struct {
+	Value        string
+	ErrorMessage string
+}
+
+templ formGroup(content templ.Component) {
+	<div class="form-group">
+		@content
+	</div>
+}
+
+func errID(name string) string {
+	return fmt.Sprintf("%s-error", name)
+}
+
+templ textInput(name, label string, field Field) {
+	<label for={ name }>{ label }</label>
+	<input
+		id={ name }
+		type="text"
+		name={ name }
+		value={ field.Value }
+		if field.ErrorMessage != "" {
+			aria-invalid="true"
+			aria-describedby={ errID(name) }
+		}
+	/>
+	if field.ErrorMessage != "" {
+		<p id={ errID(name) } class="error">
+			{ field.ErrorMessage }
+		</p>
+	}
+}
+
+templ submitButton(label string) {
+	<input type="submit" value={ label }/>
+}

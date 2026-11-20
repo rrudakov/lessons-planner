@@ -54,6 +54,27 @@ func decodeLogLine(t *testing.T, logMsg string) map[string]any {
 	return result
 }
 
+func decodeLogLines(t *testing.T, logMsg string) []map[string]any {
+	t.Helper()
+
+	gotLines := strings.Split(strings.Trim(logMsg, "\n"), "\n")
+
+	if len(logMsg) == 0 {
+		t.Fatalf("got log %q, expect it to be at least one line", logMsg)
+	}
+
+	result := make([]map[string]any, len(gotLines))
+
+	for i, line := range gotLines {
+		err := json.Unmarshal([]byte(line), &result[i])
+		if err != nil {
+			t.Fatalf("got log line %q, expect it to be a valid JSON", line)
+		}
+	}
+
+	return result
+}
+
 type testSpaces struct {
 	err          error
 	currentSpace db.Space

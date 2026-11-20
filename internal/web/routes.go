@@ -12,4 +12,5 @@ func (e *env) addRoutes(mux *http.ServeMux) {
 
 	e.spaceRoute(mux, "GET /students", e.adaptHandler(e.getStudentsList))
 	e.spaceRoute(mux, "POST /students", e.adaptHandler(e.createStudent))
+	e.spaceRoute(mux, "GET /students/new", e.adaptHandler(e.getCreateStudentForm))
 }

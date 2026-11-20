@@ -12,7 +12,12 @@ import (
 func (e *env) handler() http.Handler {
 	mux := http.NewServeMux()
 	e.addRoutes(mux)
-	return withRequestID(e.withLogging(e.recoverPanic(mux)))
+	var handler http.Handler
+	handler = e.withCSRFProtection(mux)
+	handler = e.recoverPanic(handler)
+	handler = e.withLogging(handler)
+	handler = withRequestID(handler)
+	return handler
 }
 
 // NewHandler returns an HTTP handler that holds all the app routes.

@@ -30,3 +30,15 @@ templ studentsList(students []Student) {
 templ StudentsListPage(students []Student) {
 	@BaseLayout(studentsList(students), "List of students")
 }
+
+templ createStudentForm(form StudentForm) {
+	<form method="post" action="/students">
+		@formGroup(textInput(FieldStudentFirstName, "First name", form.FirstName))
+		@formGroup(textInput(FieldStudentLastName, "Last name", form.LastName))
+		@formGroup(submitButton("Create"))
+	</form>
+}
+
+templ CreateStudentPage(form StudentForm) {
+	@BaseLayout(createStudentForm(form), "Create student")
+}

@@ -34,6 +34,11 @@ func (e *env) getStudentsList(w http.ResponseWriter, r *http.Request) error {
 	return e.render(ctx, w, view.StudentsListPage(viewStudents), http.StatusOK)
 }
 
+func (e *env) getCreateStudentForm(w http.ResponseWriter, r *http.Request) error {
+	form := view.StudentForm{}
+	return e.render(r.Context(), w, view.CreateStudentPage(form), http.StatusOK)
+}
+
 func (e *env) createStudent(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	spaceID := mustFetchCurrentSpaceID(ctx)
@@ -52,7 +57,11 @@ func (e *env) createStudent(w http.ResponseWriter, r *http.Request) error {
 	}
 	out, err := student.Validate(input)
 	if studentErr, ok := errors.AsType[*student.ValidationError](err); ok {
-		return newClientError(studentErr, http.StatusUnprocessableEntity, "Student is invalid")
+		form := view.StudentForm{
+			FirstName: view.Field{Value: input.FirstName, ErrorMessage: studentErr.FirstName},
+			LastName:  view.Field{Value: input.LastName, ErrorMessage: studentErr.LastName},
+		}
+		return e.render(ctx, w, view.CreateStudentPage(form), http.StatusUnprocessableEntity)
 	}
 
 	if err != nil {

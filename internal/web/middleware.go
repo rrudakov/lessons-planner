@@ -137,6 +137,19 @@ func (e *env) withLogging(h http.Handler) http.Handler {
 	})
 }
 
+func (e *env) withCSRFProtection(h http.Handler) http.Handler {
+	csrf := http.NewCrossOriginProtection()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		if err := csrf.Check(r); err != nil {
+			e.logger.WarnContext(ctx, "CSRF check error", "error", err)
+			e.renderError(ctx, w, http.StatusForbidden)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
 type spacesStore interface {
 	GetOldestSpace(ctx context.Context) (db.Space, error)
 }
