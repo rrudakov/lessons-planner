@@ -1,12 +1,19 @@
 package web
 
-import "net/http"
+import (
+	"embed"
+	"net/http"
+)
+
+//go:embed assets
+var assets embed.FS
 
 func (e *env) spaceRoute(mux *http.ServeMux, pattern string, handler http.HandlerFunc) {
 	mux.Handle(pattern, e.withCurrentSpace(handler))
 }
 
 func (e *env) addRoutes(mux *http.ServeMux) {
+	mux.Handle("GET /assets/", http.FileServerFS(assets))
 	mux.HandleFunc("GET /healthz", e.getHealth)
 	mux.HandleFunc("GET /readyz", e.getReady)
 

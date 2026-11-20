@@ -15,6 +15,51 @@ import (
 	"github.com/rrudakov/lessons-planner/internal/view"
 )
 
+func TestFileServer(t *testing.T) {
+	testCases := []struct {
+		name            string
+		path            string
+		wantCode        int
+		wantContentType string
+	}{
+		{
+			name:            "htmx",
+			path:            "/assets/js/htmx-2.0.11.min.js",
+			wantCode:        http.StatusOK,
+			wantContentType: "javascript",
+		},
+		{
+			name:            "not found",
+			path:            "/assets/js/not-found",
+			wantCode:        http.StatusNotFound,
+			wantContentType: "text/plain",
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := &env{
+				logger: slog.New(slog.DiscardHandler),
+			}
+			handler := e.handler()
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+
+			if w.Code != tc.wantCode {
+				t.Errorf("got code %d, want %d", w.Code, tc.wantCode)
+			}
+
+			if gotContentType := w.Header().Get("Content-Type"); !strings.Contains(gotContentType, tc.wantContentType) {
+				t.Errorf("got content-type %q, want it to contain %q", gotContentType, tc.wantContentType)
+			}
+
+			if body := w.Body.String(); body == "" {
+				t.Error("got empty body, want some")
+			}
+		})
+	}
+}
+
 func TestSpaceMiddlewareWiring(t *testing.T) {
 	testCases := []struct {
 		path               string
