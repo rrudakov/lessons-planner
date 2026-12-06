@@ -1,11 +1,40 @@
-// Package student provides types and helpers for the student domain.
+// Package student provides service layer for the student domain.
 package student
 
 import (
+	"context"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
+
+// Service implements student use cases on top of a Repository.
+type Service struct {
+	repo Repository
+}
+
+// Repository defines available operations on students.
+type Repository interface {
+	List(ctx context.Context, spaceID int64) ([]Student, error)
+	Create(ctx context.Context, spaceID int64, student Output) (Student, error)
+}
+
+// Student holds the student domain entity.
+type Student struct {
+	ID        int64
+	FirstName string
+	LastName  string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// NewService creates a service baked by repo.
+func NewService(repo Repository) *Service {
+	return &Service{
+		repo: repo,
+	}
+}
 
 const (
 	maxLength = 200
@@ -71,4 +100,28 @@ func Validate(i Input) (Output, error) {
 		}
 	}
 	return Output{FirstName: firstName, LastName: lastName}, nil
+}
+
+// Create validates the input and stores a new student on successful
+// validation.
+func (s *Service) Create(ctx context.Context, spaceID int64, i Input) (Student, error) {
+	out, err := Validate(i)
+	if err != nil {
+		return Student{}, err
+	}
+
+	student, err := s.repo.Create(ctx, spaceID, out)
+	if err != nil {
+		return Student{}, fmt.Errorf("create student: %w", err)
+	}
+	return student, nil
+}
+
+// List returns all students from the repo.
+func (s *Service) List(ctx context.Context, spaceID int64) ([]Student, error) {
+	students, err := s.repo.List(ctx, spaceID)
+	if err != nil {
+		return nil, fmt.Errorf("list students: %w", err)
+	}
+	return students, nil
 }
