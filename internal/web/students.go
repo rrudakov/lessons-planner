@@ -31,6 +31,9 @@ func (e *env) getStudentsList(w http.ResponseWriter, r *http.Request) error {
 			LastName:  s.LastName,
 		}
 	}
+	if isHTMX(w, r) {
+		return e.render(ctx, w, view.HXStudentsList(viewStudents), http.StatusOK)
+	}
 	return e.render(ctx, w, view.StudentsListPage(viewStudents), http.StatusOK)
 }
 
@@ -62,7 +65,7 @@ func (e *env) createStudent(w http.ResponseWriter, r *http.Request) error {
 			LastName:  view.Field{Value: input.LastName, ErrorMessage: studentErr.LastName},
 		}
 		if isHTMX(w, r) {
-			return e.render(ctx, w, view.CreateStudentForm(form), http.StatusUnprocessableEntity)
+			return e.render(ctx, w, view.HXCreateStudentForm(form), http.StatusUnprocessableEntity)
 		}
 		return e.render(ctx, w, view.CreateStudentPage(form), http.StatusUnprocessableEntity)
 	}
@@ -82,7 +85,9 @@ func (e *env) createStudent(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if isHTMX(w, r) {
-		w.Header().Set("HX-Location", "/students")
+		if err := setHXLocation(w, "/students", view.AppIDSelector); err != nil {
+			return newServerError(err, "Unable to encode HX-Location as JSON")
+		}
 		w.WriteHeader(http.StatusCreated)
 		return nil
 	}

@@ -1,5 +1,14 @@
 package view
 
+const (
+	// AppID is the id of the HTML tag that holds the main app's
+	// content.
+	AppID = "app"
+	// AppIDSelector is a CSS selector that targets [AppID].
+	AppIDSelector = "#" + AppID
+)
+
+// BaseLayout is used to render the entire HTML page.
 templ BaseLayout(content templ.Component, title string) {
 	<!DOCTYPE html>
 	<html lang="en">
@@ -22,7 +31,16 @@ templ BaseLayout(content templ.Component, title string) {
 			<script src="/assets/js/htmx-2.0.11.min.js" defer></script>
 		</head>
 		<body>
-			<main>@content</main>
+			<main id={ AppID }>@content</main>
 		</body>
 	</html>
+}
+
+// HXBaseLayout renders content for htmx requests, with the title htmx
+// uses to update the document title.  NOTE: title tag must stay as a
+// top-level element, otherwise HTMX won't extract it to use as a page
+// title.
+templ HXBaseLayout(content templ.Component, title string) {
+	<title>{ title }</title>
+	@content
 }

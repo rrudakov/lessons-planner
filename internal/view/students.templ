@@ -13,6 +13,11 @@ const (
 	FieldStudentLastName = "lastName"
 )
 
+const (
+	studentsListPageTitle  = "List of students"
+	studentCreatePageTitle = "Create student"
+)
+
 // StudentForm holds the form data to create a new [Student].
 type StudentForm struct {
 	FirstName Field
@@ -27,11 +32,18 @@ templ studentsList(students []Student) {
 	</ul>
 }
 
-templ StudentsListPage(students []Student) {
-	@BaseLayout(studentsList(students), "List of students")
+// HXStudentsList renders students list to the main tag of the page
+// and also sets page title.
+templ HXStudentsList(students []Student) {
+	@HXBaseLayout(studentsList(students), studentsListPageTitle)
 }
 
-templ CreateStudentForm(form StudentForm) {
+// StudentsListPage renders the full students list page.
+templ StudentsListPage(students []Student) {
+	@BaseLayout(studentsList(students), studentsListPageTitle)
+}
+
+templ createStudentForm(form StudentForm) {
 	<form
 		method="post"
 		action="/students"
@@ -45,6 +57,13 @@ templ CreateStudentForm(form StudentForm) {
 	</form>
 }
 
+// HXCreateStudentForm renders create student form and set the page
+// title.
+templ HXCreateStudentForm(form StudentForm) {
+	@HXBaseLayout(createStudentForm(form), studentCreatePageTitle)
+}
+
+// CreateStudentPage renders the full create student page.
 templ CreateStudentPage(form StudentForm) {
-	@BaseLayout(CreateStudentForm(form), "Create student")
+	@BaseLayout(createStudentForm(form), studentCreatePageTitle)
 }
