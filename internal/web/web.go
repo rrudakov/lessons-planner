@@ -21,13 +21,13 @@ func (e *env) handler() http.Handler {
 }
 
 // NewHandler returns an HTTP handler that holds all the app routes.
-func NewHandler(logger *slog.Logger, dbPool *pgxpool.Pool) http.Handler {
+func NewHandler(logger *slog.Logger, dbPool *pgxpool.Pool, students StudentService) http.Handler {
 	queries := db.New(dbPool)
 	e := &env{
 		logger:   logger,
 		dbPinger: dbPool,
 		spaces:   queries,
-		students: queries,
+		students: students,
 	}
 
 	return e.handler()

@@ -14,26 +14,28 @@ import (
 	"testing"
 
 	"github.com/rrudakov/lessons-planner/internal/db"
+	"github.com/rrudakov/lessons-planner/internal/student"
 	"github.com/rrudakov/lessons-planner/internal/view"
 )
 
 type testStudents struct {
-	students            []db.Student
-	err                 error
-	storedSpaceID       int64
-	storedStudentParams db.CreateStudentParams
-	createCalled        bool
+	students      []student.Student
+	err           error
+	storedSpaceID int64
+	storedInput   student.Input
+	createCalled  bool
 }
 
-func (s *testStudents) ListStudents(_ context.Context, spaceID int64) ([]db.Student, error) {
+func (s *testStudents) List(_ context.Context, spaceID int64) ([]student.Student, error) {
 	s.storedSpaceID = spaceID
 	return s.students, s.err
 }
 
-func (s *testStudents) CreateStudent(_ context.Context, params db.CreateStudentParams) (db.Student, error) {
-	s.storedStudentParams = params
+func (s *testStudents) Create(_ context.Context, spaceID int64, input student.Input) (student.Student, error) {
+	s.storedSpaceID = spaceID
+	s.storedInput = input
 	s.createCalled = true
-	return db.Student{}, s.err
+	return student.Student{}, s.err
 }
 
 func TestGetCreateStudentForm(t *testing.T) {
@@ -87,7 +89,7 @@ func TestStudentsList(t *testing.T) {
 		{
 			name: "students found",
 			students: &testStudents{
-				students: []db.Student{
+				students: []student.Student{
 					{ID: 1, FirstName: "John", LastName: "Doe"},
 					{ID: 2, FirstName: "Jane", LastName: "<script>"},
 				},
@@ -100,7 +102,7 @@ func TestStudentsList(t *testing.T) {
 		{
 			name: "HTMX request",
 			students: &testStudents{
-				students: []db.Student{
+				students: []student.Student{
 					{ID: 1, FirstName: "John", LastName: "Doe"},
 					{ID: 2, FirstName: "Jane", LastName: "<script>"},
 				},
@@ -129,6 +131,7 @@ func TestStudentsList(t *testing.T) {
 			},
 			wantStatus:      http.StatusOK,
 			wantContentType: textHTMLContentType,
+			wantVaryHeader:  "HX-Request",
 		},
 		{
 			name: "database error",
@@ -139,7 +142,6 @@ func TestStudentsList(t *testing.T) {
 			wantBodyToContain:  []string{"Something went wrong"},
 			wantContentType:    textHTMLContentType,
 			bodyMustNotContain: []string{"boom"},
-			wantVaryHeader:     "HX-Request",
 		},
 	}
 	for _, tc := range testCases {
@@ -180,6 +182,11 @@ func TestStudentsList(t *testing.T) {
 				t.Errorf("got content-type %q, want %q", gotContentType, tc.wantContentType)
 			}
 
+			gotVary := w.Header().Get("Vary")
+			if gotVary != tc.wantVaryHeader {
+				t.Errorf("got Vary %q, want %q", gotVary, tc.wantVaryHeader)
+			}
+
 			if tc.students.storedSpaceID != currentSpaceIDStub {
 				t.Errorf("got current space ID %d, want %d", tc.students.storedSpaceID, currentSpaceIDStub)
 			}
@@ -196,7 +203,8 @@ func TestCreateStudent(t *testing.T) {
 		wantCode             int
 		wantLocationHeader   string
 		wantHXLocationHeader map[string]string
-		wantStudent          db.CreateStudentParams
+		wantSpaceID          int64
+		wantStudentInput     student.Input
 		wantCreateCalled     bool
 		wantBodyToContain    []string
 		wantBodyToNotContain []string
@@ -212,10 +220,10 @@ func TestCreateStudent(t *testing.T) {
 			},
 			wantCode:           http.StatusSeeOther,
 			wantLocationHeader: "/students",
-			wantStudent: db.CreateStudentParams{
-				SpaceID:   currentSpaceIDStub,
-				FirstName: "John",
-				LastName:  "Doe",
+			wantSpaceID:        currentSpaceIDStub,
+			wantStudentInput: student.Input{
+				FirstName: " John",
+				LastName:  "Doe ",
 			},
 			wantCreateCalled: true,
 			wantVaryHeader:   "HX-Request",
@@ -232,10 +240,10 @@ func TestCreateStudent(t *testing.T) {
 				"path":   "/students",
 				"target": view.AppIDSelector,
 			},
-			wantStudent: db.CreateStudentParams{
-				SpaceID:   currentSpaceIDStub,
-				FirstName: "John",
-				LastName:  "Doe",
+			wantSpaceID: currentSpaceIDStub,
+			wantStudentInput: student.Input{
+				FirstName: " John",
+				LastName:  "Doe ",
 			},
 			wantCreateCalled: true,
 			reqHeaders: map[string]string{
@@ -244,46 +252,66 @@ func TestCreateStudent(t *testing.T) {
 			wantVaryHeader: "HX-Request",
 		},
 		{
-			name:     "invalid form, HX-Request false",
-			students: &testStudents{},
+			name: "invalid form, HX-Request false",
+			students: &testStudents{
+				err: &student.ValidationError{
+					FirstName: "Hello first name error",
+					LastName:  "Foo last name",
+				},
+			},
 			formData: url.Values{
 				view.FieldStudentFirstName: {""},
 				view.FieldStudentLastName:  {""},
 			},
 			wantCode: http.StatusUnprocessableEntity,
 			wantBodyToContain: []string{
-				"Required",
+				"Hello first name error",
+				"Foo last name",
 				"doctype",
 				"<head>",
 			},
-			wantContentType: textHTMLContentType,
+			wantContentType:  textHTMLContentType,
+			wantCreateCalled: true,
+			wantSpaceID:      currentSpaceIDStub,
 			reqHeaders: map[string]string{
 				"HX-Request": "false",
 			},
 			wantVaryHeader: "HX-Request",
 		},
 		{
-			name:     "invalid form htmx",
-			students: &testStudents{},
+			name: "invalid form htmx",
+			students: &testStudents{
+				err: &student.ValidationError{
+					FirstName: "Unusual first name error",
+					LastName:  "And last name error",
+				},
+			},
 			formData: url.Values{
 				view.FieldStudentFirstName: {""},
 				view.FieldStudentLastName:  {""},
 			},
 			wantCode: http.StatusUnprocessableEntity,
 			wantBodyToContain: []string{
-				"Required",
+				"Unusual first name error",
+				"And last name error",
 				"<title>",
 			},
 			wantBodyToNotContain: []string{"<head>", "doctype"},
 			wantContentType:      textHTMLContentType,
+			wantCreateCalled:     true,
+			wantSpaceID:          currentSpaceIDStub,
 			reqHeaders: map[string]string{
 				"HX-Request": "true",
 			},
 			wantVaryHeader: "HX-Request",
 		},
 		{
-			name:     "invalid form with non empty input",
-			students: &testStudents{},
+			name: "invalid form with non empty input",
+			students: &testStudents{
+				err: &student.ValidationError{
+					LastName: "Required",
+				},
+			},
 			formData: url.Values{
 				view.FieldStudentFirstName: {" John "},
 				view.FieldStudentLastName:  {""},
@@ -295,11 +323,21 @@ func TestCreateStudent(t *testing.T) {
 				"aria-invalid",
 			},
 			wantContentType: textHTMLContentType,
-			wantVaryHeader:  "HX-Request",
+			wantSpaceID:     currentSpaceIDStub,
+			wantStudentInput: student.Input{
+				FirstName: " John ",
+				LastName:  "",
+			},
+			wantCreateCalled: true,
+			wantVaryHeader:   "HX-Request",
 		},
 		{
-			name:     "escape input",
-			students: &testStudents{},
+			name: "escape input",
+			students: &testStudents{
+				err: &student.ValidationError{
+					LastName: "Required",
+				},
+			},
 			formData: url.Values{
 				view.FieldStudentFirstName: {"<script>"},
 				view.FieldStudentLastName:  {""},
@@ -312,7 +350,13 @@ func TestCreateStudent(t *testing.T) {
 			},
 			wantBodyToNotContain: []string{"<script>"},
 			wantContentType:      textHTMLContentType,
-			wantVaryHeader:       "HX-Request",
+			wantCreateCalled:     true,
+			wantSpaceID:          currentSpaceIDStub,
+			wantStudentInput: student.Input{
+				FirstName: "<script>",
+				LastName:  "",
+			},
+			wantVaryHeader: "HX-Request",
 		},
 		{
 			name: "db error",
@@ -323,9 +367,9 @@ func TestCreateStudent(t *testing.T) {
 				view.FieldStudentFirstName: {"John"},
 				view.FieldStudentLastName:  {"Doe"},
 			},
-			wantCode: http.StatusInternalServerError,
-			wantStudent: db.CreateStudentParams{
-				SpaceID:   currentSpaceIDStub,
+			wantCode:    http.StatusInternalServerError,
+			wantSpaceID: currentSpaceIDStub,
+			wantStudentInput: student.Input{
 				FirstName: "John",
 				LastName:  "Doe",
 			},
@@ -416,11 +460,19 @@ func TestCreateStudent(t *testing.T) {
 				}
 			}
 
-			if tc.students.storedStudentParams != tc.wantStudent {
+			if tc.students.storedSpaceID != tc.wantSpaceID {
 				t.Errorf(
-					"got student params %+v, want %+v",
-					tc.students.storedStudentParams,
-					tc.wantStudent,
+					"got spaceID %d, want %d",
+					tc.students.storedSpaceID,
+					tc.wantSpaceID,
+				)
+			}
+
+			if tc.students.storedInput != tc.wantStudentInput {
+				t.Errorf(
+					"got student input %+v, want %+v",
+					tc.students.storedInput,
+					tc.wantStudentInput,
 				)
 			}
 

@@ -8,5 +8,5 @@ type env struct {
 	logger   *slog.Logger
 	dbPinger pinger
 	spaces   spacesStore
-	students studentsStore
+	students StudentService
 }

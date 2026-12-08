@@ -74,7 +74,7 @@ func TestValidate(t *testing.T) {
 	}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			output, err := Validate(tc.input)
+			output, err := validate(tc.input)
 
 			if output != tc.wantOutput {
 				t.Errorf("got output %+v, want %+v", output, tc.wantOutput)

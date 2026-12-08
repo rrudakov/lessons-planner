@@ -87,9 +87,7 @@ func validateString(s string) (result string, errMsg string) {
 	return result, ""
 }
 
-// Validate returns the cleaned values with a nil error or a
-// [ValidationError].
-func Validate(i Input) (Output, error) {
+func validate(i Input) (Output, error) {
 	firstName, firstNameMsg := validateString(i.FirstName)
 	lastName, lastNameMsg := validateString(i.LastName)
 
@@ -105,7 +103,7 @@ func Validate(i Input) (Output, error) {
 // Create validates the input and stores a new student on successful
 // validation.
 func (s *Service) Create(ctx context.Context, spaceID int64, i Input) (Student, error) {
-	out, err := Validate(i)
+	out, err := validate(i)
 	if err != nil {
 		return Student{}, err
 	}

@@ -16,7 +16,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rrudakov/lessons-planner/internal/config"
+	"github.com/rrudakov/lessons-planner/internal/postgres"
 	"github.com/rrudakov/lessons-planner/internal/requestid"
+	"github.com/rrudakov/lessons-planner/internal/student"
 	"github.com/rrudakov/lessons-planner/internal/web"
 )
 
@@ -94,7 +96,15 @@ func run(ctx context.Context, conf config.Config, w io.Writer) error {
 
 	serverErrCh := make(chan error)
 
-	handler := web.NewHandler(logger, dbPool)
+	studentsRepo := postgres.NewStudentRepository(dbPool)
+	studentService := student.NewService(studentsRepo)
+
+	handler := web.NewHandler(
+		logger,
+		dbPool,
+		studentService,
+	)
+
 	server := &http.Server{
 		Addr:              fmt.Sprintf(":%d", conf.Port),
 		Handler:           handler,
