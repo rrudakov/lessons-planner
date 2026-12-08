@@ -8,7 +8,8 @@ import (
 
 const pingTimeout = 1 * time.Second
 
-type pinger interface {
+// Pinger defines functions to check the server readiness.
+type Pinger interface {
 	Ping(ctx context.Context) error
 }
 

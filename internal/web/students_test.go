@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rrudakov/lessons-planner/internal/db"
+	"github.com/rrudakov/lessons-planner/internal/space"
 	"github.com/rrudakov/lessons-planner/internal/student"
 	"github.com/rrudakov/lessons-planner/internal/view"
 )
@@ -39,7 +39,7 @@ func (s *testStudents) Create(_ context.Context, spaceID int64, input student.In
 }
 
 func TestGetCreateStudentForm(t *testing.T) {
-	spaces := &testSpaces{currentSpace: db.Space{ID: currentSpaceIDStub}}
+	spaces := &testSpaces{currentSpace: space.Space{ID: currentSpaceIDStub}}
 	e := &env{
 		logger: slog.New(slog.DiscardHandler),
 		spaces: spaces,
@@ -146,7 +146,7 @@ func TestStudentsList(t *testing.T) {
 	}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			spaces := &testSpaces{currentSpace: db.Space{ID: currentSpaceIDStub}}
+			spaces := &testSpaces{currentSpace: space.Space{ID: currentSpaceIDStub}}
 			e := &env{
 				logger:   slog.New(slog.DiscardHandler),
 				spaces:   spaces,
@@ -388,7 +388,7 @@ func TestCreateStudent(t *testing.T) {
 	}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			spaces := &testSpaces{currentSpace: db.Space{ID: currentSpaceIDStub}}
+			spaces := &testSpaces{currentSpace: space.Space{ID: currentSpaceIDStub}}
 			e := &env{
 				logger:   slog.New(slog.DiscardHandler),
 				spaces:   spaces,

@@ -9,9 +9,9 @@ import (
 )
 
 // StudentRepository implements students database operations on top of
-// a database handle.
+// database queries.
 type StudentRepository struct {
-	dbHandle db.DBTX
+	queries *db.Queries
 }
 
 var _ student.Repository = (*StudentRepository)(nil)
@@ -20,7 +20,7 @@ var _ student.Repository = (*StudentRepository)(nil)
 // handle.
 func NewStudentRepository(dbHandle db.DBTX) *StudentRepository {
 	return &StudentRepository{
-		dbHandle: dbHandle,
+		queries: db.New(dbHandle),
 	}
 }
 
@@ -37,7 +37,7 @@ func mapStudent(dbStudent db.Student) student.Student {
 // List fetches the full list of students in the requested space from
 // the database and returns it mapped to list of [student.Student].
 func (r *StudentRepository) List(ctx context.Context, spaceID int64) ([]student.Student, error) {
-	dbStudents, err := db.New(r.dbHandle).ListStudents(ctx, spaceID)
+	dbStudents, err := r.queries.ListStudents(ctx, spaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func (r *StudentRepository) Create(ctx context.Context, spaceID int64, input stu
 		FirstName: input.FirstName,
 		LastName:  input.LastName,
 	}
-	s, err := db.New(r.dbHandle).CreateStudent(ctx, params)
+	s, err := r.queries.CreateStudent(ctx, params)
 	if err != nil {
 		return student.Student{}, err
 	}

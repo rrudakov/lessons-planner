@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rrudakov/lessons-planner/internal/db"
 	"github.com/rrudakov/lessons-planner/internal/requestid"
+	"github.com/rrudakov/lessons-planner/internal/space"
 )
 
 const (
@@ -77,11 +77,11 @@ func decodeLogLines(t *testing.T, logMsg string) []map[string]any {
 
 type testSpaces struct {
 	err          error
-	currentSpace db.Space
+	currentSpace space.Space
 	callCount    int
 }
 
-func (s *testSpaces) GetOldestSpace(_ context.Context) (db.Space, error) {
+func (s *testSpaces) Current(_ context.Context) (space.Space, error) {
 	s.callCount++
 	return s.currentSpace, s.err
 }

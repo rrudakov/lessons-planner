@@ -13,10 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/rrudakov/lessons-planner/internal/currentspace"
-	"github.com/rrudakov/lessons-planner/internal/db"
 	"github.com/rrudakov/lessons-planner/internal/requestid"
+	"github.com/rrudakov/lessons-planner/internal/space"
 )
 
 const (
@@ -523,7 +522,7 @@ func TestWithLoggingRequestPattern(t *testing.T) {
 func TestWithCurrentSpace(t *testing.T) {
 	testCases := []struct {
 		name           string
-		spaces         spacesStore
+		spaces         SpaceService
 		wantStatus     int
 		wantLogMsg     string
 		wantNextCalled bool
@@ -531,15 +530,18 @@ func TestWithCurrentSpace(t *testing.T) {
 		{
 			name: "space found",
 			spaces: &testSpaces{
-				currentSpace: db.Space{ID: currentSpaceIDStub},
+				currentSpace: space.Space{
+					ID:          currentSpaceIDStub,
+					DisplayName: "foo",
+				},
 			},
 			wantStatus:     http.StatusOK,
 			wantNextCalled: true,
 		},
 		{
-			name: "no rows",
+			name: "space not found",
 			spaces: &testSpaces{
-				err: pgx.ErrNoRows,
+				err: space.ErrNotFound,
 			},
 			wantStatus: http.StatusInternalServerError,
 			wantLogMsg: "No space found, did you seed the database?",

@@ -4,9 +4,6 @@ package web
 import (
 	"log/slog"
 	"net/http"
-
-	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/rrudakov/lessons-planner/internal/db"
 )
 
 func (e *env) handler() http.Handler {
@@ -21,12 +18,16 @@ func (e *env) handler() http.Handler {
 }
 
 // NewHandler returns an HTTP handler that holds all the app routes.
-func NewHandler(logger *slog.Logger, dbPool *pgxpool.Pool, students StudentService) http.Handler {
-	queries := db.New(dbPool)
+func NewHandler(
+	logger *slog.Logger,
+	pinger Pinger,
+	students StudentService,
+	spaces SpaceService,
+) http.Handler {
 	e := &env{
 		logger:   logger,
-		dbPinger: dbPool,
-		spaces:   queries,
+		dbPinger: pinger,
+		spaces:   spaces,
 		students: students,
 	}
 

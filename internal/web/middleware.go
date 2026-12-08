@@ -10,10 +10,9 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/rrudakov/lessons-planner/internal/currentspace"
-	"github.com/rrudakov/lessons-planner/internal/db"
 	"github.com/rrudakov/lessons-planner/internal/requestid"
+	"github.com/rrudakov/lessons-planner/internal/space"
 )
 
 func (e *env) recoverPanic(h http.Handler) http.Handler {
@@ -150,32 +149,34 @@ func (e *env) withCSRFProtection(h http.Handler) http.Handler {
 	})
 }
 
-type spacesStore interface {
-	GetOldestSpace(ctx context.Context) (db.Space, error)
+// SpaceService defines required operations for space service.
+type SpaceService interface {
+	Current(ctx context.Context) (space.Space, error)
 }
 
 func (e *env) withCurrentSpace(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		currentSpace, err := e.spaces.GetOldestSpace(r.Context())
-		if errors.Is(err, pgx.ErrNoRows) {
+		ctx := r.Context()
+		currentSpace, err := e.spaces.Current(ctx)
+		if errors.Is(err, space.ErrNotFound) {
 			e.logger.ErrorContext(
-				r.Context(),
+				ctx,
 				"No space found, did you seed the database?",
 				"error", err,
 			)
-			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			e.renderError(ctx, w, http.StatusInternalServerError)
 			return
 		}
 		if err != nil {
 			e.logger.ErrorContext(
-				r.Context(),
-				"Unable to perform database query to fetch current space",
+				ctx,
+				"Unable to fetch current space",
 				"error", err,
 			)
-			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			e.renderError(ctx, w, http.StatusInternalServerError)
 			return
 		}
-		newCtx := currentspace.NewContext(r.Context(), currentSpace.ID)
+		newCtx := currentspace.NewContext(ctx, currentSpace.ID)
 		h.ServeHTTP(w, r.WithContext(newCtx))
 	})
 }

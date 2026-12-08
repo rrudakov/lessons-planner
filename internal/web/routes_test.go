@@ -10,8 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/rrudakov/lessons-planner/internal/db"
+	"github.com/rrudakov/lessons-planner/internal/space"
 	"github.com/rrudakov/lessons-planner/internal/view"
 )
 
@@ -85,7 +84,7 @@ func TestSpaceMiddlewareWiring(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(fmt.Sprintf("GET %s", tc.path), func(t *testing.T) {
 			pinger := &testDBPinger{}
-			spaces := &testSpaces{err: pgx.ErrNoRows}
+			spaces := &testSpaces{err: space.ErrNotFound}
 			e := &env{
 				logger:   slog.New(slog.DiscardHandler),
 				dbPinger: pinger,
@@ -216,7 +215,7 @@ func TestCSRFMiddlewareWiring(t *testing.T) {
 				logger:   logger,
 				students: studentsStore,
 				spaces: &testSpaces{
-					currentSpace: db.Space{ID: currentSpaceIDStub},
+					currentSpace: space.Space{ID: currentSpaceIDStub},
 				},
 			}
 			handler := e.handler()

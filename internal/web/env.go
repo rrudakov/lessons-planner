@@ -6,7 +6,7 @@ import (
 
 type env struct {
 	logger   *slog.Logger
-	dbPinger pinger
-	spaces   spacesStore
+	dbPinger Pinger
+	spaces   SpaceService
 	students StudentService
 }
