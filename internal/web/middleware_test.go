@@ -552,7 +552,7 @@ func TestWithCurrentSpace(t *testing.T) {
 				err: errors.New("boom"),
 			},
 			wantStatus: http.StatusInternalServerError,
-			wantLogMsg: "Unable to perform database query to fetch current space",
+			wantLogMsg: "Unable to fetch current space",
 		},
 	}
 	for _, tc := range testCases {
