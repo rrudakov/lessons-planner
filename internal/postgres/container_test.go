@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/rrudakov/lessons-planner/internal/db"
 	"github.com/rrudakov/lessons-planner/internal/space"
+	"github.com/rrudakov/lessons-planner/internal/student"
 
 	"github.com/pressly/goose/v3"
 
@@ -127,5 +128,32 @@ func addSpace(t *testing.T, tx db.DBTX, name string) space.Space {
 	return space.Space{
 		ID:          spc.ID,
 		DisplayName: spc.DisplayName,
+	}
+}
+
+func addStudent(
+	t *testing.T,
+	tx db.DBTX,
+	spaceID int64,
+	firstName string,
+	lastName string,
+) student.Student {
+	t.Helper()
+
+	q := db.New(tx)
+	s, err := q.CreateStudent(t.Context(), db.CreateStudentParams{
+		SpaceID:   spaceID,
+		FirstName: firstName,
+		LastName:  lastName,
+	})
+	if err != nil {
+		t.Fatalf("error creating a test student: %v", err)
+	}
+	return student.Student{
+		ID:        s.ID,
+		FirstName: s.FirstName,
+		LastName:  s.LastName,
+		CreatedAt: s.CreatedAt,
+		UpdatedAt: s.UpdatedAt,
 	}
 }

@@ -8,7 +8,7 @@ import (
 	"github.com/rrudakov/lessons-planner/internal/space"
 )
 
-func TestOldest(t *testing.T) {
+func TestSpaceOldest(t *testing.T) {
 	t.Run("empty db", func(t *testing.T) {
 		r := postgres.NewSpaceRepository(rollbackOnlyTx(t))
 

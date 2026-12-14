@@ -36,6 +36,7 @@ func mapStudent(dbStudent db.Student) student.Student {
 
 // List fetches the full list of students in the requested space from
 // the database and returns it mapped to list of [student.Student].
+// The results are ordered by first name, last name and ID.
 func (r *StudentRepository) List(ctx context.Context, spaceID int64) ([]student.Student, error) {
 	dbStudents, err := r.queries.ListStudents(ctx, spaceID)
 	if err != nil {
