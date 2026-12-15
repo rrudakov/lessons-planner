@@ -39,39 +39,91 @@ func (s *testStudents) Create(_ context.Context, spaceID int64, input student.In
 }
 
 func TestGetCreateStudentForm(t *testing.T) {
+	testCases := []struct {
+		name               string
+		reqHeaders         map[string]string
+		wantStatus         int
+		wantBodyToContain  []string
+		wantContentType    string
+		bodyMustNotContain []string
+		wantVaryHeader     string
+	}{
+		{
+			name:       "normal request",
+			wantStatus: http.StatusOK,
+			wantBodyToContain: []string{
+				"doctype",
+				fmt.Sprintf("name=%q", view.FieldStudentFirstName),
+				fmt.Sprintf("name=%q", view.FieldStudentLastName),
+				"action=\"/students\"",
+			},
+			wantContentType: textHTMLContentType,
+			wantVaryHeader:  "HX-Request",
+		},
+		{
+			name: "HTMX request",
+			reqHeaders: map[string]string{
+				"HX-Request": "true",
+			},
+			wantStatus: http.StatusOK,
+			wantBodyToContain: []string{
+				fmt.Sprintf("name=%q", view.FieldStudentFirstName),
+				fmt.Sprintf("name=%q", view.FieldStudentLastName),
+				"action=\"/students\"",
+			},
+			wantContentType: textHTMLContentType,
+			bodyMustNotContain: []string{
+				"doctype",
+			},
+			wantVaryHeader: "HX-Request",
+		},
+	}
 	spaces := &testSpaces{currentSpace: space.Space{ID: currentSpaceIDStub}}
 	e := &env{
 		logger: slog.New(slog.DiscardHandler),
 		spaces: spaces,
 	}
 	handler := e.handler()
-	req := httptest.NewRequest(http.MethodGet, "/students/new", nil)
-	w := httptest.NewRecorder()
-	handler.ServeHTTP(w, req)
 
-	if w.Code != http.StatusOK {
-		t.Errorf("got code %d, want %d", w.Code, http.StatusOK)
-	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/students/new", nil)
+			w := httptest.NewRecorder()
 
-	if w.Header().Get("Content-Type") != textHTMLContentType {
-		t.Errorf("got content-type %q, want %q", w.Header().Get("Content-Type"), textHTMLContentType)
-	}
+			for k, v := range tc.reqHeaders {
+				req.Header.Set(k, v)
+			}
 
-	body := w.Body.String()
+			handler.ServeHTTP(w, req)
 
-	firstNameField := fmt.Sprintf("name=%q", view.FieldStudentFirstName)
-	if !strings.Contains(body, firstNameField) {
-		t.Errorf("got body %q, want it to contain %q", body, firstNameField)
-	}
+			if w.Code != tc.wantStatus {
+				t.Errorf("got code %d, want %d", w.Code, tc.wantStatus)
+			}
 
-	lastNameField := fmt.Sprintf("name=%q", view.FieldStudentLastName)
-	if !strings.Contains(body, lastNameField) {
-		t.Errorf("got body %q, want it to contain %q", body, lastNameField)
-	}
+			gotContentType := w.Header().Get("Content-Type")
+			if gotContentType != tc.wantContentType {
+				t.Errorf("got content-type %q, want %q", gotContentType, tc.wantContentType)
+			}
 
-	postTarget := "action=\"/students\""
-	if !strings.Contains(body, postTarget) {
-		t.Errorf("got body %q, want it to contain %q", body, postTarget)
+			gotVary := w.Header().Get("Vary")
+			if gotVary != tc.wantVaryHeader {
+				t.Errorf("got Vary %q, want %q", gotVary, tc.wantVaryHeader)
+			}
+
+			body := w.Body.String()
+
+			for _, s := range tc.wantBodyToContain {
+				if !strings.Contains(body, s) {
+					t.Errorf("got body %q, want it to contain %q", body, s)
+				}
+			}
+
+			for _, s := range tc.bodyMustNotContain {
+				if strings.Contains(body, s) {
+					t.Errorf("got body %q, want it to not contain %q", body, s)
+				}
+			}
+		})
 	}
 }
 
@@ -94,10 +146,17 @@ func TestStudentsList(t *testing.T) {
 					{ID: 2, FirstName: "Jane", LastName: "<script>"},
 				},
 			},
-			wantStatus:        http.StatusOK,
-			wantBodyToContain: []string{"John", "Doe", "Jane", "&lt;script&gt;", "doctype"},
-			wantContentType:   textHTMLContentType,
-			wantVaryHeader:    "HX-Request",
+			wantStatus: http.StatusOK,
+			wantBodyToContain: []string{
+				"John",
+				"Doe",
+				"Jane",
+				"&lt;script&gt;",
+				"doctype",
+				"href=\"/students/new\"",
+			},
+			wantContentType: textHTMLContentType,
+			wantVaryHeader:  "HX-Request",
 		},
 		{
 			name: "HTMX request",
@@ -117,6 +176,7 @@ func TestStudentsList(t *testing.T) {
 				"Doe",
 				"Jane",
 				"&lt;script&gt;",
+				"href=\"/students/new\"",
 			},
 			wantContentType: textHTMLContentType,
 			bodyMustNotContain: []string{
@@ -269,6 +329,7 @@ func TestCreateStudent(t *testing.T) {
 				"Foo last name",
 				"doctype",
 				"<head>",
+				"href=\"/students\"",
 			},
 			wantContentType:  textHTMLContentType,
 			wantCreateCalled: true,
@@ -295,6 +356,7 @@ func TestCreateStudent(t *testing.T) {
 				"Unusual first name error",
 				"And last name error",
 				"<title>",
+				"href=\"/students\"",
 			},
 			wantBodyToNotContain: []string{"<head>", "doctype"},
 			wantContentType:      textHTMLContentType,
@@ -321,6 +383,7 @@ func TestCreateStudent(t *testing.T) {
 				"Required",
 				fmt.Sprintf("value=%q", " John "),
 				"aria-invalid",
+				"href=\"/students\"",
 			},
 			wantContentType: textHTMLContentType,
 			wantSpaceID:     currentSpaceIDStub,

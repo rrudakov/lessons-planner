@@ -25,6 +25,14 @@ type StudentForm struct {
 }
 
 templ studentsList(students []Student) {
+	<a
+		href="/students/new"
+		hx-push-url="true"
+		hx-get="/students/new"
+		hx-target={ AppIDSelector }
+	>
+		Add student
+	</a>
 	<ul>
 		for _, student := range students {
 			<li>{ student.FirstName }: { student.LastName }</li>
@@ -54,6 +62,15 @@ templ createStudentForm(form StudentForm) {
 		@formGroup(textInput(FieldStudentFirstName, "First name", form.FirstName))
 		@formGroup(textInput(FieldStudentLastName, "Last name", form.LastName))
 		@formGroup(submitButton("Create"))
+		<a
+			href="/students"
+			hx-get="/students"
+			hx-target={ AppIDSelector }
+			hx-push-url="true"
+			hx-swap="innerHTML"
+		>
+			Cancel
+		</a>
 	</form>
 }
 

@@ -595,7 +595,7 @@ separate space for every new registered teacher.
 - [x] First slice, add a student + list of students.  This includes
       migrations + seed data, also the "current space" middleware that
       inserts the seeded space.
-- [ ] templ components and HTMX for interactivity.
+- [x] templ components and HTMX for interactivity.
 - [ ] Lessons and enrollment: create a series, enroll a student.
 - [ ] Week schedule: computed occurrences and the merge rule.
 - [ ] Cancel/move occurrence, mark attendance.

@@ -13,7 +13,7 @@ const (
 	// AppID is the id of the HTML tag that holds the main app's
 	// content.
 	AppID = "app"
-	// AppIDSelector is a CSS selector that targetst [AppID].
+	// AppIDSelector is a CSS selector that targets [AppID].
 	AppIDSelector = "#" + AppID
 )
 
@@ -78,7 +78,9 @@ func BaseLayout(content templ.Component, title string) templ.Component {
 }
 
 // HXBaseLayout renders content for htmx requests, with the title htmx
-// uses to update the document title.
+// uses to update the document title.  NOTE: title tag must stay as a
+// top-level element, otherwise HTMX won't extract it to use as a page
+// title.
 func HXBaseLayout(content templ.Component, title string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -103,7 +105,7 @@ func HXBaseLayout(content templ.Component, title string) templ.Component {
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(title)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/view/layout.templ`, Line: 42, Col: 15}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/view/layout.templ`, Line: 44, Col: 15}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 		if templ_7745c5c3_Err != nil {

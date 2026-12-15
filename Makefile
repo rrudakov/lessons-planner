@@ -1,8 +1,8 @@
-test:
+test: gen-templates
 	go test ./...
 .PHONY: test
 
-cover:
+cover: gen-templates
 	go test ./... -coverprofile=c.out
 .PHONY: cover
 
@@ -10,7 +10,7 @@ cover-html: cover
 	go tool cover -html=c.out
 .PHONY: cover-html
 
-build:
+build: gen-templates
 	mkdir -p ./bin
 	go build -o ./bin ./cmd/lessons-planner-webapp
 .PHONY: build

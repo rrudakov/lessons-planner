@@ -39,6 +39,10 @@ func (e *env) getStudentsList(w http.ResponseWriter, r *http.Request) error {
 
 func (e *env) getCreateStudentForm(w http.ResponseWriter, r *http.Request) error {
 	form := view.StudentForm{}
+
+	if isHTMX(w, r) {
+		return e.render(r.Context(), w, view.HXCreateStudentForm(form), http.StatusOK)
+	}
 	return e.render(r.Context(), w, view.CreateStudentPage(form), http.StatusOK)
 }
 
